@@ -4,24 +4,26 @@ export GID := $(shell id -g)
 NAME  := C128-keyboard-rev3
 BOARD := pcb/$(NAME).kicad_pcb
 PLATE := pcb/plate/plate-dual.kicad_pcb
+DONGLE := dongle/pcb/c128-dongle.kicad_pcb
 BUILD := build
 KICAD := docker compose run --rm kicad kicad-cli
 
 .PHONY: render models adapters liner clean
 
 # 3D models the KiCad library lacks, fetched for the renders rather than kept in the repo.
-# The ESP32-S3-MINI-1U is Espressif's (github.com/espressif/kicad-libraries, CC-BY-SA 4.0
-# with KiCad's library exception), pinned to a commit; U1 points at it through
-# ${KIPRJMOD}/../build/3dmodels, so pcbnew's 3D viewer shows it too once this has run.
+# The ESP32-S3-MINI-1U (keyboard) and -MINI-1 (dongle) are Espressif's
+# (github.com/espressif/kicad-libraries, CC-BY-SA 4.0 with KiCad's library exception), pinned
+# to a commit; each board's U1 points at build/3dmodels relative to its project, so pcbnew's
+# 3D viewer shows them too once this has run.
 ESPRESSIF_LIB := https://raw.githubusercontent.com/espressif/kicad-libraries/d5b68fd9269c639b3a60681e00b91df33b4db4a3
-MODELS := $(BUILD)/3dmodels/ESP32-S3-MINI-1U.STEP
+MODELS := $(BUILD)/3dmodels/ESP32-S3-MINI-1U.STEP $(BUILD)/3dmodels/ESP32-S3-MINI-1.STEP
 models: $(MODELS)
-$(BUILD)/3dmodels/ESP32-S3-MINI-1U.STEP:
+$(BUILD)/3dmodels/%.STEP:
 	mkdir -p $(dir $@)
-	curl -fsSL -o $@ $(ESPRESSIF_LIB)/3dmodels/espressif.3dshapes/ESP32-S3-MINI-1U.STEP
+	curl -fsSL -o $@ $(ESPRESSIF_LIB)/3dmodels/espressif.3dshapes/$*.STEP
 
 # 3D renders for the README (published to the renders branch by CI): the switch side, the
-# electronics side, an angled view, and the plate.
+# electronics side, an angled view, the plate, and the dongle at an angle.
 RENDER := pcb render --quality high --background transparent
 render: models
 	mkdir -p $(BUILD)/render
@@ -30,6 +32,8 @@ render: models
 	$(KICAD) $(RENDER) --width 2400 --height 1200 --perspective --rotate "-45,0,-20" --zoom 1.35 \
 		-o $(BUILD)/render/board-iso.png $(BOARD)
 	$(KICAD) $(RENDER) --side top --width 2400 --height 840 --zoom 2.8 -o $(BUILD)/render/plate-top.png $(PLATE)
+	$(KICAD) $(RENDER) --width 1600 --height 1100 --perspective --rotate "-45,0,-20" --zoom 0.9 \
+		-o $(BUILD)/render/dongle-iso.png $(DONGLE)
 
 # Printed parts.  The spacebar offset adapter puts the C128's own spacebar on the board's
 # 9u (133.35 mm) stabilizers; one STL per side, committed so they print without tools.
