@@ -2829,9 +2829,9 @@
 			)
 		)
 		(embedded_fonts no)
-		(model "${KICAD10_3DMODEL_DIR}/RF_Module.3dshapes/ESP32-S2-MINI-1.step"
+		(model "${KIPRJMOD}/../../build/3dmodels/ESP32-S3-MINI-1.STEP"
 			(offset
-				(xyz 0 0 0)
+				(xyz -7.7 -10.2 0)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -5032,6 +5032,17 @@
 			(uuid "6c4ebfbc-e70c-4aa6-b378-313a219faa38")
 		)
 		(embedded_fonts no)
+		(model "${KICAD10_3DMODEL_DIR}/Connector_USB.3dshapes/USB_A_TE_292303-7_Horizontal.step"
+			(offset
+				(xyz 0 -5.08 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
 	)
 	(footprint "Package_TO_SOT_SMD:SOT-23-6"
 		(layer "F.Cu")
