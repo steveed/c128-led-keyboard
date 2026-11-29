@@ -15,10 +15,15 @@
 // slow enough that BASIC keeps up with a pasted line.
 static int hold_ms = 40, gap_ms = 30;
 #define MOD_SETTLE_MS 2       // modifiers close this long before the key
+// After RETURN, BASIC tokenizes the line and, for a program line, moves the program up to fit
+// it in; the C128 does that with bank switching that can hold off the keyboard scan for longer
+// than a key is down, so a key typed then is lost (seen: "next:rTURN" late in a long listing).
+// Waiting this long after each RETURN lets it finish.
+#define RETURN_SETTLE_MS 250
 static bool swap_case;
 
 static SemaphoreHandle_t mutex;
-static uint8_t shift_r, shift_c, ctrl_r, ctrl_c, cbm_r, cbm_c;
+static uint8_t shift_r, shift_c, ctrl_r, ctrl_c, cbm_r, cbm_c, return_r, return_c;
 
 #define MAX_HELD 16           // keys "hold" left closed
 static uint8_t held_r[MAX_HELD], held_c[MAX_HELD];
@@ -30,6 +35,7 @@ void core_init(void)
     typist_key("R-Shift", &shift_r, &shift_c);
     typist_key("Ctrl", &ctrl_r, &ctrl_c);
     typist_key("C=", &cbm_r, &cbm_c);
+    typist_key("Return", &return_r, &return_c);
 }
 
 void core_lock(void) { xSemaphoreTakeRecursive(mutex, portMAX_DELAY); }
@@ -54,6 +60,7 @@ void core_stroke(const ty_event_t *e, uint8_t extra_mods)
         ch446q_set(e->row, e->col, false);
         if (m) mods(m, false);
         vTaskDelay(pdMS_TO_TICKS(gap_ms));
+        if (e->row == return_r && e->col == return_c) vTaskDelay(pdMS_TO_TICKS(RETURN_SETTLE_MS));
     }
     core_unlock();
 }

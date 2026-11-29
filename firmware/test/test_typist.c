@@ -38,7 +38,7 @@ static void test_known_positions(void)
         {"[", 5, 5, TY_MOD_SHIFT}, {"]", 2, 6, TY_MOD_SHIFT}, {"*", 1, 6, 0}, {"@", 6, 5, 0},
         {"\\", 0, 6, 0}, {"^", 6, 6, 0}, {"_", 1, 7, 0}, {"\x03", 7, 7, 0},
         {"\t", 3, 8, 0}, {"\x01", 2, 1, TY_MOD_CTRL},
-        {"\x1b[A", 3, 10, 0}, {"\x1b[B", 4, 10, 0}, {"\x1b[D", 5, 10, 0}, {"\x1b[C", 6, 10, 0},
+        {"\x1b[A", 7, 0, TY_MOD_SHIFT}, {"\x1b[B", 7, 0, 0}, {"\x1b[D", 2, 0, TY_MOD_SHIFT}, {"\x1b[C", 2, 0, 0},
         {"\x1bOP", 4, 0, 0}, {"\x1bOQ", 4, 0, TY_MOD_SHIFT}, {"\x1b[18~", 3, 0, 0},
         {"\x1b[19~", 3, 0, TY_MOD_SHIFT}, {"\x1b[H", 3, 6, 0}, {"\x1b[2~", 0, 0, TY_MOD_SHIFT},
         {"\x1b", 0, 9, 0}, {"\xc2\xa3", 0, 6, 0}, {"\xcf\x80", 6, 6, TY_MOD_SHIFT},
@@ -101,8 +101,8 @@ static void test_tokens(void)
 {
     static const struct { const char *s; int row, col, mods, count; } T[] = {
         {"{CLR}", 3, 6, TY_MOD_SHIFT, 1}, {"{clr}", 3, 6, TY_MOD_SHIFT, 1}, {"{HOME}", 3, 6, 0, 1},
-        {"{DOWN}", 4, 10, 0, 1}, {"{3 DOWN}", 4, 10, 0, 3}, {"{3DOWN}", 4, 10, 0, 3},
-        {"{UP}", 3, 10, 0, 1}, {"{LEFT}", 5, 10, 0, 1}, {"{RGHT}", 6, 10, 0, 1},
+        {"{DOWN}", 7, 0, 0, 1}, {"{3 DOWN}", 7, 0, 0, 3}, {"{3DOWN}", 7, 0, 0, 3},
+        {"{UP}", 7, 0, TY_MOD_SHIFT, 1}, {"{LEFT}", 2, 0, TY_MOD_SHIFT, 1}, {"{RGHT}", 2, 0, 0, 1},
         {"{INST}", 0, 0, TY_MOD_SHIFT, 1}, {"{DEL}", 0, 0, 0, 1},
         {"{RVS ON}", 0, 4, TY_MOD_CTRL, 1}, {"{RVS}", 0, 4, TY_MOD_CTRL, 1}, {"{RVSON}", 0, 4, TY_MOD_CTRL, 1},
         {"{RVS OFF}", 3, 4, TY_MOD_CTRL, 1}, {"{OFF}", 3, 4, TY_MOD_CTRL, 1},
@@ -167,7 +167,7 @@ static void test_escapes(void)
     int n = FEED("\x1bx");                          // ESC then a letter: the ESC key, then X
     CHECK(n == 2 && is_stroke(&ev[0], 0, 9, 0) && is_stroke(&ev[1], 7, 2, 0), "ESC x: %d events", n);
     n = FEED("\x1b\x1b[A");                         // ESC, then up arrow
-    CHECK(n == 2 && is_stroke(&ev[0], 0, 9, 0) && is_stroke(&ev[1], 3, 10, 0), "ESC ESC [A: %d events", n);
+    CHECK(n == 2 && is_stroke(&ev[0], 0, 9, 0) && is_stroke(&ev[1], 7, 0, TY_MOD_SHIFT), "ESC ESC [A: %d events", n);
     n = FEED("\x1b[99~a");                          // unknown sequence, then a
     CHECK(n == 2 && ev[0].kind == TY_UNMAPPED && is_stroke(&ev[1], 2, 1, 0), "ESC [99~ a: %d events", n);
     n = FEED("\x1b[");                              // never finished

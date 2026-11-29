@@ -32,10 +32,14 @@ static const struct { char ch; const char *key; uint8_t mods; } SYMBOLS[] = {
     {'^', "UpArrow", 0}, {'_', "LeftArrow", 0}, {'\\', "£", 0},
 };
 
-// escape sequences after ESC, VT100 and xterm forms (screen sends "[A", application mode "OA")
+// escape sequences after ESC, VT100 and xterm forms (screen sends "[A", application mode "OA").
+// The arrows are the C64's two cursor keys, with SHIFT for up and left: the C128's own four
+// arrow keys are on the extra K lines, which C64 mode and cartridge menus (the Ultimate's)
+// never scan, while these work everywhere.
 static const struct { const char *seq; const char *key; uint8_t mods; } ESCAPES[] = {
-    {"[A", "Crsr-Up", 0}, {"[B", "Crsr-Down", 0}, {"[C", "Crsr-Right", 0}, {"[D", "Crsr-Left", 0},
-    {"OA", "Crsr-Up", 0}, {"OB", "Crsr-Down", 0}, {"OC", "Crsr-Right", 0}, {"OD", "Crsr-Left", 0},
+    {"[A", "Crsr Vert", TY_MOD_SHIFT}, {"[B", "Crsr Vert", 0}, {"[C", "Crsr Horiz", 0},
+    {"[D", "Crsr Horiz", TY_MOD_SHIFT}, {"OA", "Crsr Vert", TY_MOD_SHIFT}, {"OB", "Crsr Vert", 0},
+    {"OC", "Crsr Horiz", 0}, {"OD", "Crsr Horiz", TY_MOD_SHIFT},
     {"[H", "Clr/Home", 0}, {"OH", "Clr/Home", 0}, {"[1~", "Clr/Home", 0},
     {"[F", "Clr/Home", TY_MOD_SHIFT}, {"OF", "Clr/Home", TY_MOD_SHIFT}, {"[4~", "Clr/Home", TY_MOD_SHIFT},
     {"[2~", "Inst/Del", TY_MOD_SHIFT}, {"[3~", "Inst/Del", 0},
@@ -76,9 +80,9 @@ void typist_init(typist_t *t) { memset(t, 0, sizeof *t); }
 static const struct { const char *name, *key; uint8_t mods; } TOKENS[] = {
     {"clr", "Clr/Home", TY_MOD_SHIFT}, {"clear", "Clr/Home", TY_MOD_SHIFT},
     {"sc", "Clr/Home", TY_MOD_SHIFT}, {"home", "Clr/Home", 0}, {"hom", "Clr/Home", 0},
-    {"up", "Crsr-Up", 0}, {"down", "Crsr-Down", 0}, {"dn", "Crsr-Down", 0},
-    {"left", "Crsr-Left", 0}, {"lft", "Crsr-Left", 0}, {"right", "Crsr-Right", 0},
-    {"rght", "Crsr-Right", 0}, {"rt", "Crsr-Right", 0},
+    {"up", "Crsr Vert", TY_MOD_SHIFT}, {"down", "Crsr Vert", 0}, {"dn", "Crsr Vert", 0},
+    {"left", "Crsr Horiz", TY_MOD_SHIFT}, {"lft", "Crsr Horiz", TY_MOD_SHIFT}, {"right", "Crsr Horiz", 0},
+    {"rght", "Crsr Horiz", 0}, {"rt", "Crsr Horiz", 0},
     {"inst", "Inst/Del", TY_MOD_SHIFT}, {"insert", "Inst/Del", TY_MOD_SHIFT},
     {"del", "Inst/Del", 0}, {"delete", "Inst/Del", 0},
     {"rvson", "9", TY_MOD_CTRL}, {"rvs", "9", TY_MOD_CTRL}, {"rvon", "9", TY_MOD_CTRL},

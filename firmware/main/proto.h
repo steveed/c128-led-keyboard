@@ -28,8 +28,10 @@
 //
 // Key names are keymap.h's legends, matched ignoring case, spaces and - / _ (so "clrhome",
 // "Clr/Home" and "CLR-HOME" are the same key), plus aliases: shift (right SHIFT), lshift,
-// rshift, ctrl, cbm / commodore (C=), home, clr, del, inst, up, down, left, right, runstop,
-// enter, space, pound, plus (the + key).
+// rshift, ctrl, cbm / commodore (C=), home, clr, del, inst, runstop, enter, space, pound, plus
+// (the + key), and down, right, up, left as the C64's two cursor keys (up and left add right
+// SHIFT), which work in C64 mode and cartridge menus too; crsr-up and the like are the
+// C128's own arrow keys, which only 128 mode sees.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

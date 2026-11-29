@@ -163,7 +163,10 @@ the C128 in its lower/upper case mode.  BASIC keywords need the unshifted keys, 
 paste them in lower case, or turn on `ctrl-] u` for a listing written in capitals.  Symbols go to the key that carries them; `\` is £, `^`
 the up arrow, `_` the left arrow.  Return, backspace (INST/DEL), Tab, the arrow keys, Home,
 F1-F8 and Esc work; ctrl-C is RUN/STOP; other ctrl-letters are CTRL+letter.  `} | ~` and
-the backquote have no C128 key and are reported on the console.
+the backquote have no C128 key and are reported on the console.  The arrows (the terminal's, the page's, `{UP}` and
+the like, `press up`) are the C64's two cursor keys, with SHIFT for up and left, so they work in
+C64 mode and in cartridge menus such as the Ultimate's; the C128's own four arrow keys sit on the
+extra K lines, which only 128 mode scans (`press crsr-up` still reaches them).
 
 Listing tokens in braces type the key that makes the character, so a listing printed for
 magazines or by petcat pastes as it is: `{CLR}` `{HOME}` `{UP}` `{DOWN}` `{LEFT}` `{RIGHT}`
@@ -263,6 +266,22 @@ claude mcp add --transport http c128 http://c128-dongle.local/mcp --header "Auth
 | `set_lock` | SHIFT LOCK, CAPS LOCK, 40/80 on or off |
 | `restore`, `runstop_restore` | RESTORE; RUN/STOP + RESTORE |
 | `status`, `list_keys` | the dongle's state; every key name |
+
+With an Ultimate-II+ (or II+L, or an Ultimate 64) in the expansion port, a second server lets the AI
+load programs and see the 40-column screen, so it can check its own typing.
+`firmware/tools/ultimate_mcp.py` speaks to the Ultimate's REST API (firmware 3.11+; tested on a
+II+L with 3.15a, in 128 mode) and needs only Python's standard library:
+
+```
+claude mcp add ultimate --env ULTIMATE_HOST=10.0.0.23 --env 'ULTIMATE_PASSWORD=...' \
+    -- python3 /path/to/firmware/tools/ultimate_mcp.py
+```
+
+Its tools: `read_screen` (the VIC-II screen as text, found through $D018 and $DD00, decoded
+for the character set in use), `menu_screen` and `menu_button` (the Ultimate's menu),
+`run_prg`, `mount_disk`, `drives`, `reset`, `read_memory`, `write_memory` and `info`.  The
+80-column VDC screen sits in the VDC's own RAM, which a cartridge can't reach.  Single-quote the
+password in zsh if it has a `!` in it.
 
 Each call returns when the C128 has finished typing, at about 14 keys a second, so a long
 listing is a long call: split it if the client times out.  The AI cannot see the screen; the
