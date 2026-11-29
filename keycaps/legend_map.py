@@ -269,7 +269,15 @@ with open(os.path.join(here, "legend_map.csv"), "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
     w.writeheader(); w.writerows(rows)
 
-# markdown table
+# the file name of a key's front SVG (fronts/<name>.svg)
+def front_name(val):
+    if val == "-":
+        return "minus"
+    return (val.replace("/", "-").replace("£", "pound").replace("*", "star").replace(":", "colon")
+            .replace("@", "at").replace("+", "plus").replace("-", "minus"))
+
+# markdown table: the front column shows the key's SVG, since many of the PETSCII glyphs are in
+# Unicode's Symbols for Legacy Computing block, which most fonts (GitHub's among them) don't draw
 md = ["| key | row | u | color | top (main) | top (upper) | front |", "|---|---|---|---|---|---|---|"]
 for r in rows:
     if r["front_text"]:
@@ -280,11 +288,16 @@ for r in rows:
             f"{r['front_right_glyph']} ({r['front_right_petscii']})" if r["front_right_glyph"] else ""] if p)
     else:
         fr = ""
+    if fr:
+        alt = html.escape(fr, quote=True)
+        fr = f'<img src="previews/{front_name(r["key"])}.svg" height="32" alt="{alt}"> {fr}'
     md.append(f"| {r['key']} | {r['row']} | {r['width_u']} | {r['color']} | {r['top_main'].replace(chr(10),' / ')} | {r['top_upper']} | {fr} |")
 with open(os.path.join(here, "legend_map.md"), "w") as f:
     f.write("\n".join(md) + "\n")
 
 # per-key front SVGs and a sheet
+os.makedirs(os.path.join(here, "fronts"), exist_ok=True)
+os.makedirs(os.path.join(here, "previews"), exist_ok=True)
 sheet = []
 sx, sy, col_w, row_h, ncol = 4, 4, 34, 9, 6
 i = 0
@@ -292,9 +305,17 @@ for val, grp, y, x, u, colr, top, top2, front in KEYS:
     body, w, h = front_svg(front)
     if not body:
         continue
-    name = val.replace("/", "-").replace("£", "pound").replace("*", "star").replace(":", "colon").replace("@", "at").replace("+", "plus").replace("-", "minus") if val not in ("-",) else "minus"
+    name = front_name(val)
     with open(os.path.join(here, "fronts", f"{name}.svg"), "w") as f:
         f.write(svg_doc(body, w, h))
+    # a preview for legend_map.md: the same artwork on a light keycap tile, so it reads in a dark
+    # theme too (the fronts/ files stay bare: they're the artwork a printer takes)
+    pad = 0.8
+    with open(os.path.join(here, "previews", f"{name}.svg"), "w") as f:
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w + 2 * pad:.2f}mm" height="{h + 2 * pad:.2f}mm" '
+                f'viewBox="{-pad:.3f} {-pad:.3f} {w + 2 * pad:.3f} {h + 2 * pad:.3f}">\n'
+                f'<rect x="{-pad:.3f}" y="{-pad:.3f}" width="{w + 2 * pad:.3f}" height="{h + 2 * pad:.3f}" rx="0.6" fill="#ece8dc"/>\n'
+                f'<g fill="#000">\n{body}\n</g>\n</svg>\n')
     cx = sx + (i % ncol) * col_w; cy = sy + (i // ncol) * row_h
     b, _, _ = front_svg(front, cx + 8, cy)
     label = "↑" if val == "UpArrow" else val
