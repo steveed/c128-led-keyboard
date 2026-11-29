@@ -24,6 +24,7 @@ class Dongle:
     def __init__(self, port, timeout=120.0):
         self.s = serial.Serial(port, 115200, timeout=0.2)
         self.timeout = timeout
+        self.rx = b""                         # bytes read but not yet used, kept between waits
         self.s.reset_input_buffer()
         self.send_raw(b"\x1dp\n")               # into the protocol, or start over if in it
         self.wait("ok proto")
@@ -35,11 +36,9 @@ class Dongle:
     def wait(self, want=None):
         """Read reply lines until ok/err; print warn/evt lines; return the ok line."""
         end = time.monotonic() + self.timeout
-        buf = b""
         while time.monotonic() < end:
-            buf += self.s.read(256)
-            while b"\n" in buf:
-                raw, buf = buf.split(b"\n", 1)
+            while b"\n" in self.rx:
+                raw, self.rx = self.rx.split(b"\n", 1)
                 line = raw.decode("utf-8", "replace").strip()
                 if line.startswith(("warn", "evt")):
                     print(line, file=sys.stderr)
@@ -47,6 +46,7 @@ class Dongle:
                     raise RuntimeError(line)
                 elif line.startswith("ok") and (want is None or line.startswith(want)):
                     return line
+            self.rx += self.s.read(256)
         raise TimeoutError("no reply from the dongle")
 
     def cmd(self, line):
@@ -57,8 +57,19 @@ class Dongle:
         return self.cmd("type " + escape(text))
 
     def close(self):
+        # Send "raw" once and wait for its own reply.  After a cancel, the cancelled command's
+        # "err cancelled" can arrive first; sending raw again would be typed on the C128, since the
+        # first one has already left the protocol.
         try:
-            self.cmd("raw")
+            self.send_raw(b"raw\n")
+            for _ in range(4):
+                try:
+                    if self.wait("ok raw"):
+                        break
+                except RuntimeError:
+                    continue
+        except TimeoutError:
+            pass
         finally:
             self.s.close()
 
@@ -104,6 +115,17 @@ def main():
 
     d = Dongle(a.port or find_port())
     try:
+        run(d, a)
+    except KeyboardInterrupt:                 # ctrl-C: stop the dongle typing, not just this script
+        d.send_raw(b"\x18")
+        print("\ncancelled", file=sys.stderr)
+        time.sleep(0.5)
+    finally:
+        d.close()
+
+
+def run(d, a):
+    try:
         if a.what == "cmd":
             for line in a.lines:
                 print(d.cmd(line))
@@ -128,8 +150,6 @@ def main():
                 d.cmd("case normal")
     except RuntimeError as e:
         sys.exit(str(e))
-    finally:
-        d.close()
 
 
 if __name__ == "__main__":
