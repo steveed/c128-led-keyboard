@@ -1,7 +1,11 @@
 // c128d_case.scad
 //
-// Printable external keyboard enclosure for the-c128-keyboard-project plate + PCB,
-// intended as a replacement housing for the detached C128D / C128DCR keyboard.
+// Printable external keyboard enclosure for the c128-led-keyboard rev 3 board and plate,
+// a replacement housing for the detached C128D / C128DCR keyboard.  It started as the case for
+// the-c128-keyboard-project's plate + PCB, which has the same outline, holes and key positions;
+// this version adds the rev 3 board's USB-C (J1) opening, a power bay for a battery board and
+// cell (docs/wireless-128d.md), finger holes for the BOOT and RESET buttons under the board,
+// and softer edges.
 //
 // Everything is modeled in *plate coordinates*: the same X/Y as plate/plate.step,
 // Z = 0 is the top surface of the steel plate, +Y points toward the rear of the
@@ -52,7 +56,12 @@ tilt          = 5;      // typing angle, degrees.  0 = flat.
 wall          = 2.4;    // side wall thickness (6 perimeters at 0.4 mm)
 floor_t       = 3.0;    // floor thickness
 plate_gap     = 2.0;    // plate edge -> inside of wall.  Also houses the bezel skirt.
-corner_r      = 6;      // outer vertical corner radius
+corner_r      = 12;     // outer vertical corner radius
+edge_r        = 2.0;    // rounded top edge of the bezel (must stay under bezel_t)
+base_r        = 3.0;    // rounded bottom edge of the tray
+// Both rounded edges are on the bed side of their print (the bezel prints face down, the tray
+// floor down), so their profile is a quarter round that turns into a 45 deg chamfer where it
+// would overhang more than that: rounded to the eye, printable without supports.
 
 plate_t       = 1.5;    // steel plate thickness
 plate_to_pcb  = 3.5;    // plate underside -> PCB top (MX plate mount: 5.0 - plate_t)
@@ -61,7 +70,7 @@ under_pcb     = 6.0;    // clearance under the PCB at the front wall (rear is de
 
 bezel_gap     = 0.3;    // bezel underside sits this far above the plate top (= tray wall top)
 bezel_t       = 2.6;    // bezel top plate thickness.  Top sits 2.9 mm above the plate; measured pressed keycap skirts sit >= 3.8 mm
-bezel_cham    = 1.2;    // 45 deg chamfer on the outer top edge
+bezel_cham    = 1.2;    // 45 deg chamfer on a raised rear deck's edge (only with tall plate screws)
 open_cham     = 0.8;    // 45 deg chamfer on the key opening edge
 key_clear     = 1.2;    // gap between keycap envelope and bezel opening
 skirt_t       = 1.2;    // bezel skirt that drops into plate_gap for alignment
@@ -131,6 +140,47 @@ hook_release  = 55;     // angle of the catch's top (release) face, degrees from
 hook_guide    = false;  // rib behind each tab that only allows the deflection the catch needs,
                         // so the tab bends and snaps instead of leaning away.  Harder to open.
 hook_guide_t  = 1.2;    // rib thickness (ends 0.4 mm short of the PCB edge)
+
+// Rev 3 board: USB-C (J1).  A right-angle receptacle on the board's underside, opening flush
+// with the board's rear edge, which is 12 mm inside the rear wall (the plate overhangs the board
+// there), so the opening is sized for a cable's overmold to pass the wall and reach it.
+usb_port      = true;
+usb_x         = -106.52;          // J1's center (plate X)
+usb_hole      = [12.6, 7.2];      // opening, w x h: most USB-C overmolds are under 12 x 6.5
+// J1 is 3.26 mm tall under the PCB; its center sits 1.63 below the PCB's underside
+usb_z         = -(plate_t + plate_to_pcb + pcb_t) - 1.63;
+
+// Rev 3 board: BOOT (SW93) and RESET (SW94) face down under the board.  A paperclip through
+// these floor holes presses them, for flashing without opening the case.
+button_holes  = true;
+buttons       = [[-107.02, 47.98], [-96.02, 47.98]];
+button_hole_d = 3.2;
+
+// Power bay (docs/wireless-128d.md): a battery board on standoffs in the rear-left corner, its
+// outside USB-C facing a second rear-wall opening, a short cable from its inside port up to
+// J1; and a tray for a flat LiPo cell in front of it.  The battery board isn't designed yet, so
+// the board size and holes are a stand-in for an Adafruit PowerBoost 1000C class board: set
+// them to the real board, or print a bracket for the standoffs later.  The corner is free of
+// the rev 3 board's tall underside parts (J1, J4, U1, the buttons): see the clearance echoes.
+battery       = true;
+bat_board     = [36.2, 22.9];     // board w (x) x d (y)
+bat_board_x   = -126;             // board center (plate X)
+bat_board_gap = 1.0;              // board rear edge -> rear wall inner face
+bat_board_h   = 7.0;              // tallest part on the board above its top face (a USB-A socket on a PowerBoost)
+bat_holes     = [[2.5, 2.5], [33.7, 2.5], [2.5, 20.4], [33.7, 20.4]];  // from the board's front-left corner: PLACEHOLDER, measure yours
+bat_standoff_h = 3.0;             // standoff height above the floor
+bat_standoff_d = 5.5;
+bat_tap_d     = 2.2;              // M2.5 self-tapping
+bat_port_x    = -126;             // the board's outside USB-C (plate X)
+bat_port_hole = [12.6, 7.2];
+// The cell: a flat pouch, e.g. 2500 mAh at about 60 x 50 x 7.5.  Its tray is a low rim on the
+// floor; a strip of foam or hook-and-loop tape holds the cell (pouches must not be squeezed).
+bat_cell      = [64, 52, 8.0];    // pocket inside the rim, x by y, and the thickest cell it is for
+bat_cell_x0   = -184;             // pocket front-left corner (plate X, Y)
+bat_cell_y0   = -3;
+bat_rim_t     = 1.6;
+bat_rim_h     = 4.0;
+bat_rim_gap   = 14;               // a gap in the middle of each side of the rim, for the wires
 
 $fn = 48;
 
@@ -243,6 +293,25 @@ if (front_hooks) echo(str("hook tab bending strain ~", round(1000 * 1.5 * hook_t
 echo(str("tray halves: ", tray_split_x - out_x0, " / ", out_x1 - tray_split_x,
          "   bezel halves: ", bezel_split_x + skirt_lap - out_x0, " / ", out_x1 - bezel_split_x));
 
+// power bay
+bat_y1 = cav_y1 - bat_board_gap;                 // board rear edge
+bat_y0 = bat_y1 - bat_board[1];                  // board front edge
+bat_x0 = bat_board_x - bat_board[0] / 2;
+bat_top_z = zfl(bat_y0) + bat_standoff_h + pcb_t + bat_board_h;      // highest point of the board, at its front edge
+bat_port_z = zfl(cav_y1) + bat_standoff_h + pcb_t + 1.63;            // the board's USB-C center at the wall
+pcb_under = -(plate_t + plate_to_pcb + pcb_t);   // the PCB's underside
+if (battery) {
+    // the cell is thickest at its front edge relative to the PCB, since the floor rises toward the front
+    cell_top = zfl(bat_cell_y0) + bat_cell[2];
+    echo(str("power bay: cell top ", cell_top, " vs PCB underside less 1.2 mm of diodes ", pcb_under - 1.2,
+             " -> ", pcb_under - 1.2 - cell_top, " mm to spare"));
+    echo(str("power bay: board's tallest part ", bat_top_z, " vs J1's underside ", pcb_under - 3.26,
+             " -> ", pcb_under - 3.26 - bat_top_z, " mm to spare"));
+    assert(pcb_under - 1.2 - cell_top >= 0.5, "the battery cell is too thick for where its tray is");
+    assert(pcb_under - 3.26 - bat_top_z >= 0.5, "the battery board's parts reach J1");
+    assert(bat_cell_y0 + bat_cell[1] + bat_rim_t < bat_y0, "the cell tray runs into the battery board");
+}
+
 /* ---------------------------------------------------------------- helpers */
 
 // rrect: 2D rectangle from (x0,y0) to (x1,y1) with corner radius r.
@@ -255,6 +324,15 @@ module rrect(x0, y0, x1, y1, r) {
 module outer2d(inset = 0) { rrect(out_x0 + inset, out_y0 + inset, out_x1 - inset, out_y1 - inset, corner_r - inset); }
 module cav2d(inset = 0)   { rrect(cav_x0 + inset, cav_y0 + inset, cav_x1 - inset, cav_y1 - inset, max(cav_r - inset, 0.01)); }
 // halfplane_y: everything with y >= y0, for intersecting "the rear part of" an outline.
+// td_inset(r, d): the rounded edges' profile.  How far in the outline sits at depth d from the
+// flat face: a quarter round of radius r, replaced by a 45 deg chamfer near the face where the
+// round would overhang more than 45 deg (a teardrop), so the edge prints on the bed.
+function td_inset(r, d) =
+    let(d45 = r * (1 - 1 / sqrt(2)))
+    d >= r ? 0
+    : d >= d45 ? r - sqrt(r * r - (r - d) * (r - d))
+    : d45 + (d45 - d);
+edge_steps = 10;
 module halfplane_y(y0)    { translate([-1000, y0]) square([2000, 2000]); }
 
 // floorf: the tilted floor frame.  Children are drawn with the floor horizontal, then
@@ -304,14 +382,24 @@ module opening2d(grow = 0) { for (i = [0 : len(groups)]) opening_piece2d(i, grow
 // entirely from the two above_floor_* trims, so the walls stay vertical and print cleanly.
 module tray_shell() {
     difference() {
-        intersection() {
-            translate([0, 0, -120]) linear_extrude(120 + z_top) outer2d();
-            above_floor_outside();
-        }
+        tray_outer();
         intersection() {
             translate([0, 0, -120]) linear_extrude(240) cav2d();
             above_floor_inside();
         }
+    }
+}
+
+// tray_outer: the tray's outside, a hull of outline slices: the wall top, and slices up from
+// the floor's underside, inset by the rounded-edge profile.  The outline is convex, so the hull
+// is exact.  The floor slices are drawn in the floor frame, where plate y maps to
+// (y - cav_y0) / cos(tilt), so the walls stay vertical.
+module floor2d(inset) { scale([1, 1 / cos(tilt)]) translate([0, -cav_y0]) outer2d(inset); }
+module tray_outer() {
+    hull() {
+        translate([0, 0, z_top - 0.01]) linear_extrude(0.01) outer2d();
+        for (i = [0 : edge_steps]) let(d = base_r * i / edge_steps)
+            floorf() translate([0, 0, -floor_t + d]) linear_extrude(0.01) floor2d(td_inset(base_r, d));
     }
 }
 
@@ -347,6 +435,19 @@ module tray_features() {
         translate([cav_x0, cav_y0 - 1, zfl(cav_y0) - floor_t]) cube([cav_x1 - cav_x0, (PY0 + 1.24) - (cav_y0 - 1), -plate_t - (zfl(cav_y0) - floor_t)]);
         above_floor_outside();
     }
+    // power bay: standoffs for the battery board, square to the floor, and the cell tray's rim
+    if (battery) {
+        for (h = bat_holes) floorf() translate([bat_x0 + h[0], yf(bat_y0 + h[1]), -0.6])
+            cylinder(d = bat_standoff_d, h = bat_standoff_h + 0.6);
+        floorf() translate([0, 0, -0.6]) linear_extrude(bat_rim_h + 0.6) difference() {
+            x0 = bat_cell_x0; x1 = x0 + bat_cell[0]; y0 = yf(bat_cell_y0); y1 = yf(bat_cell_y0 + bat_cell[1]);
+            translate([x0 - bat_rim_t, y0 - bat_rim_t]) square([x1 - x0 + 2 * bat_rim_t, y1 - y0 + 2 * bat_rim_t]);
+            translate([x0, y0]) square([x1 - x0, y1 - y0]);
+            // wire gaps in the middle of each side
+            translate([(x0 + x1 - bat_rim_gap) / 2, y0 - 2 * bat_rim_t]) square([bat_rim_gap, y1 - y0 + 4 * bat_rim_t]);
+            translate([x0 - 2 * bat_rim_t, (y0 + y1 - bat_rim_gap) / 2]) square([x1 - x0 + 4 * bat_rim_t, bat_rim_gap]);
+        }
+    }
     if (side_ledge) intersection() {
         union() {
             translate([cav_x0 - 1, cav_y0, zfl(cav_y1) - floor_t]) cube([(PX0 + 2.0) - (cav_x0 - 1), cav_y1 - cav_y0, -plate_t - (zfl(cav_y1) - floor_t)]);
@@ -375,8 +476,29 @@ module tray_cuts() {
     }
     if (rear_port == "cable") translate([port_x, out_y1 - wall / 2, port_z]) rotate([90, 0, 0])
         cylinder(d = cable_d, h = wall + 4, center = true);
+    // USB-C openings in the rear wall: J1, and the battery board's outside port
+    if (usb_port) rear_opening(usb_x, usb_z, usb_hole);
+    if (battery) rear_opening(bat_port_x, bat_port_z, bat_port_hole);
+    // finger holes under BOOT and RESET, with a chamfer on the underside
+    if (button_holes) for (b = buttons) {
+        translate([b[0], b[1], -120]) cylinder(d = button_hole_d, h = 120 + zfl(b[1]) + 1);
+        floorf() translate([b[0], yf(b[1]), -floor_t - 0.01]) cylinder(d1 = button_hole_d + 2, d2 = button_hole_d, h = 1);
+    }
+    // pilot holes in the battery board's standoffs
+    if (battery) for (h = bat_holes) floorf() translate([bat_x0 + h[0], yf(bat_y0 + h[1]), 0])
+        cylinder(d = bat_tap_d, h = bat_standoff_h + 1);
     // snap-hook pockets in the front wall and ledge relief behind the tabs
     if (front_hooks) for (x = hook_x) hook_pocket(x);
+}
+
+// rear_opening: a rounded-rectangle hole through the rear wall, w x h, centered on (x, z),
+// with a 0.6 mm chamfer on the outside.
+module rear_opening(x, z, size) {
+    w = size[0]; h = size[1]; r = min(h / 2, 2.5);
+    translate([x, out_y1 - wall / 2, z]) rotate([90, 0, 0])
+        linear_extrude(wall + 4, center = true) rrect(-w / 2, -h / 2, w / 2, h / 2, r);
+    translate([x, out_y1 + 0.01, z]) rotate([90, 0, 0])
+        linear_extrude(0.6, scale = [w / (w + 1.2), h / (h + 1.2)]) rrect(-w / 2 - 0.6, -h / 2 - 0.6, w / 2 + 0.6, h / 2 + 0.6, r + 0.6);
 }
 
 // hook_pocket: what the tray gives up for one snap tab at plate-x.  A blind pocket in the
@@ -457,14 +579,14 @@ module tray_right() {
 
 /* ---------------------------------------------------------------- bezel */
 
-// bezel_slab: the top plate of the bezel, a hull of two extrusions so the outer top edge gets
-// a 45 deg chamfer.  If the plate screw heads cannot be fully pocketed (deck_raise > 0) a
+// bezel_slab: the top plate of the bezel, with a rounded outer top edge (td_inset).  If the plate screw heads cannot be fully pocketed (deck_raise > 0) a
 // raised rear deck is hulled on with a 45 deg slope at its front; with wafer heads it is not.
 module bezel_slab() {
-    // main slab with chamfered outer top edge
+    // main slab with a rounded outer top edge: a hull of outline slices down from the top face
     hull() {
-        translate([0, 0, z_top]) linear_extrude(bezel_t - bezel_cham) outer2d();
-        translate([0, 0, z_top]) linear_extrude(bezel_t) outer2d(bezel_cham);
+        translate([0, 0, z_top]) linear_extrude(0.01) outer2d();
+        for (i = [0 : edge_steps]) let(d = edge_r * i / edge_steps)
+            translate([0, 0, main_top - d - 0.01]) linear_extrude(0.01) outer2d(td_inset(edge_r, d));
     }
     // raised rear deck with a 45 deg slope at its front (only if the screw heads can't be pocketed)
     if (deck_raise > 0) hull() {
@@ -586,6 +708,17 @@ module plate_ref() {
         translate([PCBX0 - 1, PCBY0 - 1]) square([(-156.62) - PCBX0 + 1, (-44.53) - PCBY0 + 1]);
         translate([189.48, PCBY0 - 1]) square([PCBX1 - 189.48 + 1, (-40.98) - PCBY0 + 1]);
         translate([178.48, PCBY0 - 1]) square([PCBX1 - 178.48 + 1, (-44.53) - PCBY0 + 1]);
+    }
+    // J1 under the board's rear edge
+    color("gray") translate([usb_x - 4.47, PCBY1 - 8.39, pcb_under - 3.26]) cube([8.94, 8.39, 3.26]);
+    // the power bay's stand-ins: the battery board with a USB-A-height block, and the cell
+    if (battery) {
+        color("royalblue") floorf() translate([bat_x0, yf(bat_y0), bat_standoff_h]) {
+            cube([bat_board[0], bat_board[1], pcb_t]);
+            translate([bat_board[0] / 2 - 7, 2, pcb_t]) cube([14, 14, bat_board_h]);
+        }
+        color("orange") floorf() translate([bat_cell_x0 + 2, yf(bat_cell_y0) + 1, 0.2])
+            cube([bat_cell[0] - 4, bat_cell[1] - 2, 7.5]);
     }
 }
 

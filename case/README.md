@@ -1,11 +1,38 @@
 # Printable case for the C128D / DCR external keyboard
 
-A four-piece printed enclosure that turns the plate + PCB from this project into a
-stand-alone keyboard for a 128D/DCR whose original keyboard has gone missing.  It is a
-functional case, not a replica of the Commodore housing.
+A four-piece printed enclosure that turns the rev 3 board and plate into a stand-alone
+keyboard for a 128D/DCR whose original keyboard has gone missing.  It is a functional case,
+not a replica of the Commodore housing.
+
+It started as the case for [the-c128-keyboard-project](https://github.com/steveed/the-c128-keyboard-project)'s plate and PCB
+(its `add_case_stl_generator` branch).
+The rev 3 board has the same outline, plate holes and key positions, so the original case is
+a direct fit; this version adds what the LED keyboard needs:
+
+* **USB-C openings** in the rear wall.  One lines up with J1, the board's USB-C, which sits on
+  the board's underside 12 mm inside the wall: the opening (12.6 x 7.2 mm) lets a cable's
+  overmold through to reach it, so use a cable whose plug overmold is at least ~15 mm long
+  (most are).  The second, lower one is for a battery board's outside port.
+* **A power bay** in the rear-left corner for the wireless setup in
+  [`docs/wireless-128d.md`](../docs/wireless-128d.md): four standoffs for a battery board, its
+  outside USB-C at the lower opening and a short cable from its inside port up to J1, and a
+  low tray for a flat LiPo cell in front of it.  The battery board isn't designed yet, so the
+  board size and hole positions (`bat_board`, `bat_holes`) are a stand-in for an Adafruit
+  PowerBoost 1000C class board: set them to the real board, or print a bracket that screws
+  to the standoffs.  The corner is clear of the board's tall underside parts (J1, J4, the
+  ESP32 module, the buttons); the model checks the cell and the battery board against them and
+  prints the clearance.  `battery = false` leaves the bay out.
+* **Finger holes for BOOT and RESET.**  Both buttons face down under the board; a paperclip
+  through the two 3.2 mm floor holes presses them, so the ESP32 can be put into download mode
+  without opening the case.
+* **Softer edges.**  The vertical corners are 12 mm instead of 6, and the bezel's top edge
+  and the tray's bottom edge are rounded instead of chamfered.  Both rounds are on the bed
+  side of their prints, so they turn into a 45 deg chamfer where a quarter round would
+  overhang more than that: rounded to the eye, still printable without supports.
 
 Everything is generated from [`c128d_case.scad`](c128d_case.scad).  Ready-to-slice STLs
-are in [`stl/`](stl/); run `make` to regenerate them after changing parameters.
+are in [`stl/`](stl/); run `make` here, or `make case` at the top of the repo, to regenerate
+them after changing parameters.  Both run OpenSCAD in the repo's container.
 
 ![assembly](preview.png)
 
@@ -56,10 +83,10 @@ All four parts fit a 256 x 256 mm bed (Bambu P2S / P1S / X1C) with room to spare
 
 | part | size (mm) | orientation |
 |---|---|---|
-| tray_left | 198 x 149 x 28 | as exported (floor down) |
-| tray_right | 221 x 149 x 28 | as exported (floor down) |
-| bezel_left | 232 x 147 x 29 | as exported (top face down) |
-| bezel_right | 186 x 147 x 29 | as exported (top face down) |
+| tray_left | 197 x 148 x 28 | as exported (floor down) |
+| tray_right | 221 x 148 x 28 | as exported (floor down) |
+| bezel_left | 232 x 147 x 26 | as exported (top face down) |
+| bezel_right | 186 x 147 x 26 | as exported (top face down) |
 
 The STLs are already in their print orientation.  Suggested settings: 0.2 mm layers,
 4-5 walls, 25 % infill, PETG or ABS/ASA preferred over PLA for the tray (warping over a
@@ -77,6 +104,10 @@ on a textured plate, mostly because I don't have a smooth PETG plate.
 | 2 | M3 x 8 socket cap | floor → front bezel columns (self-tapping into a 2.6 mm hole; the columns are only 6 mm dia) |
 | 1 | DB25 panel-mount connector + 2 x 4-40 jack screws | rear wall |
 | 6 | rubber bumper feet, ≤ 12 mm | underside |
+| 1 | USB-C cable, plug overmold ≥ 15 mm | rear wall to J1 (wired use) |
+| 4 | M2.5 x 6 screw (self-tapping into the standoffs) | battery board, if fitted |
+| 1 | short USB-C cable or right-angle adapter | battery board's inside port to J1, if fitted |
+| 1 | foam strip or hook-and-loop tape | holds the cell in its tray, if fitted |
 
 Assembly order: fit inserts → join tray halves (drop the left half's tongue into the right
 half's pocket; a drop of CA glue on the lap is optional) → lower the plate/PCB onto the pins
@@ -153,9 +184,9 @@ Tab positions are `hook_x`; keep them off the tray lap joint (x -6..4) and the b
 I like the look of the original keyboard case, this one is a bit square. It does the job but I think
 we could make it look a lot nicer. OG 128D keyboard (`docs/c128d-keyboard-reference.jpg`):
 
-1. **Big soft edges.**  Vertical corner radius of 10 mm or more (now `corner_r = 6`) and a
-   proper rounded top edge instead of the 1.2 mm chamfer.  Removes most of the "box" feel.
-   Model work: a rounded-profile shell instead of the chamfered hull; still prints face down.
+1. **Big soft edges.**  *Done:* 12 mm vertical corners and rounded top and bottom edges
+   (`corner_r`, `edge_r`, `base_r`).  The bezel is only 2.6 mm thick, which caps its top round
+   at about 2 mm; a thicker, softer top edge comes with item 2's deeper front deck.
 2. **Wide, sloped front deck.**  The original has a broad front bezel that falls away to a
    thin lip; ours is a narrow rim.  Extend tray and bezel forward 20 to 25 mm and slope the
    deck.  Footprint grows to about 435 x 170 mm, still fits the 256 mm bed.

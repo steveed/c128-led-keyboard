@@ -8,7 +8,7 @@ DONGLE := dongle/pcb/c128-dongle.kicad_pcb
 BUILD := build
 KICAD := docker compose run --rm kicad kicad-cli
 
-.PHONY: render models adapters liner clean
+.PHONY: render models adapters liner case clean
 
 # 3D models the KiCad library lacks, fetched for the renders rather than kept in the repo.
 # The ESP32-S3-MINI-1U (keyboard) and -MINI-1 (dongle) are Espressif's
@@ -46,6 +46,10 @@ $(ADAPTER)/stl/offset_adapter_left.stl: $(ADAPTER)/adapter.scad
 $(ADAPTER)/stl/offset_adapter_right.stl: $(ADAPTER)/adapter.scad
 	mkdir -p $(dir $@)
 	$(OPENSCAD) -D side=1 -o $@ $<
+
+# The printable case (case/): four STLs and the preview, regenerated in the openscad container.
+case:
+	$(MAKE) -C case
 
 # Bottom liner drawings for a die-cut quote, committed so they need no tools.
 # pcb/tools/gen_liner.py (KiCad's bundled python, for pcbnew) writes the liner board and the
