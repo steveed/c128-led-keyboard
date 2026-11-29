@@ -67,6 +67,7 @@ runs a scripted press of every button and fails if the console does not report e
 | `main/auth.c` | the dongle's token for the web page, `/api` and `/mcp`, made on first boot and kept in NVS |
 | `main/core.c` | the dongle's command core: typing, keys held, locks, RESTORE and the typing settings, behind one lock so the console and (next) the web page and MCP never interleave keys |
 | `main/proto.c` | the dongle's line protocol for programs (`ctrl-] p`): one command per line, `ok`/`err` replies; no ESP-IDF calls, tested on the host (`test/test_proto.c`) |
+| `tools/ultimate_mcp.py` | an MCP server for an Ultimate-II+ / II+L / Ultimate 64 (REST API): run PRGs, mount disks, reset, and `read_screen` to see the 40-column screen; standard library only, `--selftest` |
 | `tools/c128.py` | the protocol from the Mac (`make c128 ARGS='file game.bas'`): types a listing line by line, waiting for each `ok` |
 | `main/typist.c` | terminal bytes (letters, symbols, escape sequences, UTF-8 £ and π, listing tokens such as `{CLR}` `{RED}` `{CBM-A}` `{3 DOWN}`) to C128 keys and modifiers; no ESP-IDF calls, tested on the host (`test/test_typist.c`) |
 | `sdkconfig.defaults`, `partitions.csv` | ESP32-S3, 8 MB flash, USB Serial/JTAG console, NVS + app + storage partitions |
