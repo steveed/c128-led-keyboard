@@ -203,8 +203,8 @@ table at the end.
    128D should print `ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 !#$%&'()*+,-./:;<=>?@[]↑←£`.
    A missing or wrong character points at one row or column wire: find its key's row and
    column in `firmware/main/keymap.h` (bench block) and that line in the socket table.
-5. **SHIFT.**  Type `?chr$(14)` and Return to switch to lower/upper case, then `Hello World`:
-   it should show in mixed case.  `?chr$(142)` switches back.
+5. **SHIFT.**  Type `print chr$(14)` and Return to switch to lower/upper case, then `Hello World`:
+   it should show in mixed case.  `print chr$(142)` switches back.
 6. **CTRL and C=.**  The color keys: `ctrl-] c` then `3` (CTRL+3) turns the text red,
    `ctrl-] k` then `1` (C=+1) orange; type a few letters after each.  `ctrl-] c` `9` turns
    reverse on and `ctrl-] c` `0` off.  CTRL+letter straight from the terminal: ctrl-R
@@ -235,7 +235,7 @@ Results on 2026-11-28:
 | 2 crosspoint, ohms | pass | Y7-X1: 125 ohms closed, open otherwise |
 | 3 power-up | pass | boots to READY, CH446Q stays cold |
 | 4 typing, test line | pass |  |
-| 5 SHIFT | | |
+| 5 SHIFT | pass | mixed case after `print chr$(14)` |
 | 6 CTRL, C= | | |
 | 7 cursor, F keys (K0-K2) | | |
 | 8 RUN/STOP | | |
