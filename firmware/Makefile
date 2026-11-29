@@ -18,7 +18,7 @@ COMPOSE := docker compose -f ../docker-compose.yml
 BUILD   ?= build
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 VENV    := .venv
-ESPTOOL := $(VENV)/bin/esptool.py
+ESPTOOL := $(VENV)/bin/esptool
 # wokwi-cli binary from https://github.com/wokwi/wokwi-cli/releases; needs WOKWI_CLI_TOKEN
 # (wokwi.com/dashboard/ci) in the environment
 WOKWI   ?= $(firstword $(wildcard $(HOME)/.wokwi/bin/wokwi-cli) wokwi-cli)
@@ -65,7 +65,7 @@ $(ESPTOOL):
 
 flash: $(ESPTOOL)
 	@test -n "$(PORT)" || (echo "no /dev/cu.usbmodem* found; plug the devkit's USB port (not UART) in, or pass PORT=" && exit 1)
-	$(ESPTOOL) --chip esp32s3 --port $(PORT) --baud 921600 write_flash \
+	$(ESPTOOL) --chip esp32s3 --port $(PORT) --baud 921600 write-flash \
 	    0x0 $(BUILD)/bootloader/bootloader.bin \
 	    0x8000 $(BUILD)/partition_table/partition-table.bin \
 	    0x10000 $(BUILD)/c128kb.bin
