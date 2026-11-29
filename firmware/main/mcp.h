@@ -19,3 +19,9 @@ typedef struct {
 // Handle one request body.  Returns a malloc'd JSON response for the caller to send and
 // free, or NULL for a notification (answer 202 with no body).
 char *mcp_handle(const char *body, size_t len, const mcp_backend_t *be);
+
+// True if the request answers at once (anything but a tools/call of a typing tool), so a
+// server can run it while a long call is still typing.
+bool mcp_is_quick(const char *body, size_t len);
+// The response for a call that was cancelled while it waited its turn (malloc'd).
+char *mcp_cancelled(const char *body, size_t len);

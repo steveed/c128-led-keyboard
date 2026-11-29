@@ -80,7 +80,7 @@ static void test_lifecycle(void)
 
     j = rpc("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}");
     cJSON *tools = cJSON_GetObjectItem(cJSON_GetObjectItem(j, "result"), "tools");
-    CHECK(cJSON_GetArraySize(tools) == 9, "nine tools, got %d", cJSON_GetArraySize(tools));
+    CHECK(cJSON_GetArraySize(tools) == 10, "ten tools, got %d", cJSON_GetArraySize(tools));
     cJSON *t;
     cJSON_ArrayForEach(t, tools)
         CHECK(cJSON_GetStringValue(cJSON_GetObjectItem(t, "name")) && cJSON_IsObject(cJSON_GetObjectItem(t, "inputSchema")),
@@ -159,10 +159,32 @@ static void test_tools(void)
     cJSON_Delete(j);
 }
 
+static void test_quick(void)
+{
+#define Q(s) mcp_is_quick(s, strlen(s))
+    CHECK(Q("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"), "tools/list is quick");
+    CHECK(Q("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"cancel\"}}"), "cancel is quick");
+    CHECK(Q("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"status\"}}"), "status is quick");
+    CHECK(!Q("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"type_text\"}}"), "type_text is not");
+    CHECK(!Q("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"press_keys\"}}"), "press_keys is not");
+    CHECK(Q("{broken"), "a parse error is quick");
+    cJSON *j = tool("cancel", "{}");
+    CHECK(!strcmp(last_line, "cancel"), "cancel: '%s'", last_line);
+    cJSON_Delete(j);
+    const char *body = "{\"jsonrpc\":\"2.0\",\"id\":42,\"method\":\"tools/call\",\"params\":{\"name\":\"type_text\"}}";
+    char *r = mcp_cancelled(body, strlen(body));
+    j = cJSON_Parse(r);
+    free(r);
+    CHECK(cJSON_GetNumberValue(cJSON_GetObjectItem(j, "id")) == 42 && is_error(j) && strstr(result_text(j), "cancelled"),
+          "a queued call that was cancelled");
+    cJSON_Delete(j);
+}
+
 int main(void)
 {
     test_lifecycle();
     test_tools();
+    test_quick();
     printf("mcp: %s\n", failures ? "FAILED" : "ok");
     return failures ? 1 : 0;
 }

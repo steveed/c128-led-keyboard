@@ -12,6 +12,7 @@
 //   u  swap case (capitals type without SHIFT, for listings written in capitals)
 //   T  type the test line      + / -  slower / faster typing
 //   p  switch to the line protocol for programs (main/proto.h); its "raw" command comes back
+// ctrl-X (in either mode) stops whatever is typing and drops the input waiting behind it.
 #include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
@@ -165,13 +166,30 @@ static void proto_byte(uint8_t b)
 }
 
 // bytes from the console go through a queue to the typer; a paste waits in the driver's
-// RX_BUFFER while keys are typed out
+// RX_BUFFER while keys are typed out.  ctrl-X never reaches the queue: it cancels at once, empties
+// the queue, and drops whatever else arrives in the next 300 ms (the rest of a paste in flight).
+#define CANCEL_BYTE 0x18
+#define CANCEL_QUIET_MS 300
+
 static void console_task(void *arg)
 {
+    TickType_t dropping_until = 0;
     for (;;) {
         int ch = getchar();
         if (ch < 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
         uint8_t b = (uint8_t)ch;
+        TickType_t now = xTaskGetTickCount();
+        if (b == CANCEL_BYTE) {
+            core_cancel();
+            xQueueReset(bytes);
+            dropping_until = now + pdMS_TO_TICKS(CANCEL_QUIET_MS);
+            if (!proto_on) printf("cancelled\n");
+            continue;
+        }
+        if ((int32_t)(dropping_until - now) > 0) {
+            dropping_until = now + pdMS_TO_TICKS(CANCEL_QUIET_MS);
+            continue;
+        }
         xQueueSend(bytes, &b, portMAX_DELAY);
     }
 }

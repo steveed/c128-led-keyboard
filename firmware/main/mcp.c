@@ -54,7 +54,11 @@ static const char TOOLS_JSON[] =
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
 
     "{\"name\":\"list_keys\",\"description\":\"Every key name press_keys and hold_keys accept.\","
-    "\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}"
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+
+    "{\"name\":\"cancel\",\"description\":\"Stop whatever the dongle is typing, at once, and drop anything "
+    "queued behind it. Use it if a type_text call timed out (the dongle keeps typing after a client gives up) or "
+    "the keys are going somewhere they shouldn't.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}"
     "]";
 
 // the replies to one call, collected for the tool result
@@ -122,7 +126,7 @@ static cJSON *call(const cJSON *params, const mcp_backend_t *be)
         if (!lock || !cJSON_IsBool(on) || strlen(lock) > 8 || strchr(lock, ' ')) problem = "lock and on are required";
         else exec_fmt(be, &c, "lock %s %s", lock, cJSON_IsTrue(on) ? "on" : "off");
     } else if (!strcmp(name, "restore") || !strcmp(name, "runstop_restore") || !strcmp(name, "status") ||
-               !strcmp(name, "list_keys")) {
+               !strcmp(name, "list_keys") || !strcmp(name, "cancel")) {
         const char *cmd = !strcmp(name, "runstop_restore") ? "runstop-restore" : !strcmp(name, "list_keys") ? "keys" : name;
         exec_fmt(be, &c, "%s%s", cmd, "");
     } else {
@@ -162,6 +166,42 @@ static char *print(cJSON *r)
     char *s = cJSON_PrintUnformatted(r);
     cJSON_Delete(r);
     return s;
+}
+
+// the calls that answer at once (no typing), which a server can run while a long one is busy
+static const char *const QUICK_TOOLS[] = {"status", "list_keys", "cancel"};
+
+bool mcp_is_quick(const char *body, size_t len)
+{
+    cJSON *req = cJSON_ParseWithLength(body, len);
+    if (!req) return true;                     // a parse error answers at once
+    const char *method = cJSON_GetStringValue(cJSON_GetObjectItem(req, "method"));
+    bool quick = true;
+    if (method && !strcmp(method, "tools/call")) {
+        const char *name = cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetObjectItem(req, "params"), "name"));
+        quick = false;
+        for (unsigned i = 0; name && i < sizeof QUICK_TOOLS / sizeof QUICK_TOOLS[0]; i++)
+            if (!strcmp(name, QUICK_TOOLS[i])) quick = true;
+    }
+    cJSON_Delete(req);
+    return quick;
+}
+
+char *mcp_cancelled(const char *body, size_t len)
+{
+    cJSON *req = cJSON_ParseWithLength(body, len);
+    cJSON *id = req ? cJSON_GetObjectItem(req, "id") : NULL;
+    cJSON *r = cJSON_CreateObject();
+    cJSON_AddStringToObject(r, "jsonrpc", "2.0");
+    cJSON_AddItemToObject(r, "id", id ? cJSON_Duplicate(id, 1) : cJSON_CreateNull());
+    cJSON *res = cJSON_AddObjectToObject(r, "result");
+    cJSON *item = cJSON_CreateObject();
+    cJSON_AddStringToObject(item, "type", "text");
+    cJSON_AddStringToObject(item, "text", "cancelled before it started");
+    cJSON_AddItemToArray(cJSON_AddArrayToObject(res, "content"), item);
+    cJSON_AddBoolToObject(res, "isError", true);
+    cJSON_Delete(req);
+    return print(r);
 }
 
 char *mcp_handle(const char *body, size_t len, const mcp_backend_t *be)

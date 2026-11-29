@@ -34,6 +34,7 @@ button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
 button.lock[aria-pressed="true"] { background: var(--on); border-color: var(--on); color: var(--accent-fg); }
 button.key { font: 13px var(--mono); }
+button.stop { border-color: var(--err); color: var(--err); }
 textarea, input[type=text], input[type=number] { font: 14px var(--mono); color: var(--fg); background: var(--bg);
          border: 1px solid var(--line); border-radius: 7px; padding: 8px; }
 textarea { width: 100%; min-height: 170px; resize: vertical; }
@@ -68,6 +69,7 @@ label { color: var(--muted); font-size: 14px; display: inline-flex; gap: 6px; al
     <textarea id="text" spellcheck="false" placeholder='10 print "{clr}{wht}hello"&#10;20 goto 10'></textarea>
     <div class="row" style="margin-top:8px">
       <button class="primary" id="go">Type it</button>
+      <button id="cancel" class="stop">Cancel</button>
       <label><input type="checkbox" id="swap"> written in capitals</label>
       <span id="progress"></span>
     </div>
@@ -142,7 +144,8 @@ const log = (text, cls) => {
 
 // requests go one at a time: the dongle types one thing at a time anyway
 let queue = Promise.resolve();
-const busy = on => document.querySelectorAll('button').forEach(b => b.disabled = on);
+// everything waits its turn while the dongle types, except Cancel
+const busy = on => document.querySelectorAll('button:not(#cancel)').forEach(b => b.disabled = on);
 
 function send(body, onLine) {
   const job = async () => {
@@ -215,6 +218,14 @@ $('tokenform').onsubmit = e => {
   try { localStorage.setItem('c128-token', token); } catch (err) {}
   $('token').value = '';
   status();
+};
+$('cancel').onclick = async () => {
+  try {
+    const r = await fetch('/api/cancel', {method: 'POST', headers: auth()});
+    log(await r.text(), 'warn');
+  } catch (e) {
+    log('err the dongle did not answer: ' + e.message, 'err');
+  }
 };
 $('cmdform').onsubmit = e => { e.preventDefault(); const v = $('cmd').value.trim(); if (v) { cmd(v); $('cmd').value = ''; } };
 $('speed').onclick = () => cmd(`speed ${$('hold').value} ${$('gap').value}`);
