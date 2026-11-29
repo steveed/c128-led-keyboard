@@ -57,6 +57,9 @@ wall          = 2.4;    // side wall thickness (6 perimeters at 0.4 mm)
 floor_t       = 3.0;    // floor thickness
 plate_gap     = 2.0;    // plate edge -> inside of wall.  Also houses the bezel skirt.
 corner_r      = 12;     // outer vertical corner radius
+cav_r         = 6;      // the cavity's corner radius.  The plate's corners are square and sit plate_gap
+                        // inside the cavity, so this can't go much over plate_gap / (1 - 1/sqrt(2)) = 6.8
+                        // before they touch.  The walls thicken by corner_grow to keep `wall` at the corners.
 edge_r        = 2.0;    // rounded top edge of the bezel (must stay under bezel_t)
 base_r        = 3.0;    // rounded bottom edge of the tray
 // Both rounded edges are on the bed side of their print (the bezel prints face down, the tray
@@ -243,9 +246,13 @@ groups = group_openings ? [
 
 cav_x0 = PX0 - plate_gap; cav_x1 = PX1 + plate_gap;
 cav_y0 = PY0 - plate_gap; cav_y1 = PY1 + plate_gap;
-cav_r  = 2;
-out_x0 = cav_x0 - wall; out_x1 = cav_x1 + wall;
-out_y0 = cav_y0 - wall; out_y1 = cav_y1 + wall;
+// how much thicker the walls get so the rounded corners keep `wall` of material outside the
+// cavity's corners: the outer and cavity corner arcs are corner_r and cav_r, and their centers
+// sit diagonal to each other
+corner_grow = max(0, (corner_r - wall - cav_r) * (1 - 1 / sqrt(2)));
+out_x0 = cav_x0 - wall - corner_grow; out_x1 = cav_x1 + wall + corner_grow;
+out_y0 = cav_y0 - wall - corner_grow; out_y1 = cav_y1 + wall + corner_grow;
+assert(sqrt(2) * (cav_r - plate_gap) <= cav_r - 0.3, "cav_r is too big: the plate's square corners hit the cavity's");
 
 // Bezel underside and top.  The plate screws' heads stand above the plate; if they are
 // taller than bezel_gap they are pocketed into the bezel underside (head_pocket), and only
@@ -585,7 +592,9 @@ module column_floor_hole(x, y) {
 // tray: the complete bottom shell in one piece (shell + features - cuts, plus guide ribs).
 module tray() {
     difference() {
-        union() { tray_shell(); tray_features(); }
+        // the features are clipped to the outside, so nothing that runs into a wall (the plate
+        // ledges do) can show through a rounded corner
+        intersection() { union() { tray_shell(); tray_features(); } tray_outer(); }
         tray_cuts();
     }
     if (front_hooks && hook_guide) for (x = hook_x) hook_guide_rib(x);
@@ -689,9 +698,14 @@ module bezel_column(x, y, d, ztop, hole_d, hole_h) {
 
 // bezel_skirt: a thin lip hanging from the bezel underside into the gap between the plate
 // edge and the wall (plate_gap), 0.2 mm off the wall.  It registers the bezel to the tray.
+// The plate's square corners reach into the cavity's rounded corners, so the skirt leaves the
+// corners out: it runs along the straight walls only.
 module bezel_skirt() {
-    translate([0, 0, z_top - skirt_h]) linear_extrude(skirt_h + 0.01)
-        difference() { cav2d(0.2); cav2d(0.2 + skirt_t); }
+    translate([0, 0, z_top - skirt_h]) linear_extrude(skirt_h + 0.01) difference() {
+        cav2d(0.2);
+        cav2d(0.2 + skirt_t);
+        for (x = [cav_x0, cav_x1 - cav_r], y = [cav_y0, cav_y1 - cav_r]) translate([x - 1, y - 1]) square(cav_r + 2);
+    }
 }
 
 // bezel_hook: one snap tab at plate-x.  A taller piece of skirt (hook_len long) with a catch

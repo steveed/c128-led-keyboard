@@ -32,7 +32,10 @@ a direct fit; this version adds what the LED keyboard needs:
   contrast.  `badge_text`, `badge_size`, `badge_font` and `logo_d` change them; `badges =
   false` leaves them out.  The container only has the DejaVu fonts, so the text is DejaVu Sans
   Bold; a Microgramma-style face such as Michroma would look closer to the C128's own badge.
-* **Softer edges.**  The vertical corners are 12 mm instead of 6, and the bezel's top edge
+* **Softer edges.**  The vertical corners are 12 mm instead of 6, the cavity's corners are
+  rounded to 6 mm to match (the most that clears the plate's square corners), and the walls
+  thicken by about 1 mm so the corners keep the full wall thickness; the footprint is now about
+  412 x 149 mm.  The bezel's top edge
   and the tray's bottom edge are rounded instead of chamfered.  Both rounds are on the bed
   side of their prints, so they turn into a 45 deg chamfer where a quarter round would
   overhang more than that: rounded to the eye, still printable without supports.
@@ -92,10 +95,10 @@ All four parts fit a 256 x 256 mm bed (Bambu P2S / P1S / X1C) with room to spare
 
 | part | size (mm) | orientation |
 |---|---|---|
-| tray_left | 197 x 148 x 28 | as exported (floor down) |
-| tray_right | 221 x 148 x 28 | as exported (floor down) |
-| bezel_left | 232 x 147 x 26 | as exported (top face down) |
-| bezel_right | 186 x 147 x 26 | as exported (top face down) |
+| tray_left | 198 x 150 x 29 | as exported (floor down) |
+| tray_right | 222 x 150 x 29 | as exported (floor down) |
+| bezel_left | 233 x 149 x 26 | as exported (top face down) |
+| bezel_right | 187 x 149 x 26 | as exported (top face down) |
 
 The STLs are already in their print orientation.  Suggested settings: 0.2 mm layers,
 4-5 walls, 25 % infill, PETG or ABS/ASA preferred over PLA for the tray (warping over a
