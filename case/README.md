@@ -34,7 +34,9 @@ Everything is generated from [`c128d_case.scad`](c128d_case.scad).  Ready-to-sli
 are in [`stl/`](stl/); run `make` here, or `make case` at the top of the repo, to regenerate
 them after changing parameters.  Both run OpenSCAD in the repo's container.
 
-![assembly](preview.png)
+![the case from the front](preview.png)
+
+![from behind, without the plate: the DB25 cutout, the two USB-C openings and the power bay](preview_rear.png)
 
 ## How it goes together
 
