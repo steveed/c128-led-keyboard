@@ -67,15 +67,16 @@ static void mods(uint8_t m, bool on)
 
 static void type(const ty_event_t *e)
 {
-    uint8_t m = e->mods;
-    m |= next_mods;
+    uint8_t m = e->mods | next_mods;
     next_mods = 0;
-    if (m) { mods(m, true); vTaskDelay(pdMS_TO_TICKS(MOD_SETTLE_MS)); }
-    ch446q_set(e->row, e->col, true);
-    vTaskDelay(pdMS_TO_TICKS(hold_ms));
-    ch446q_set(e->row, e->col, false);
-    if (m) mods(m, false);
-    vTaskDelay(pdMS_TO_TICKS(gap_ms));
+    for (int i = 0; i < (e->count ? e->count : 1); i++) {   // {3 DOWN} is three strokes
+        if (m) { mods(m, true); vTaskDelay(pdMS_TO_TICKS(MOD_SETTLE_MS)); }
+        ch446q_set(e->row, e->col, true);
+        vTaskDelay(pdMS_TO_TICKS(hold_ms));
+        ch446q_set(e->row, e->col, false);
+        if (m) mods(m, false);
+        vTaskDelay(pdMS_TO_TICKS(gap_ms));
+    }
 }
 
 static void restore_press(void)
@@ -149,7 +150,10 @@ static void run(const ty_event_t *ev, int n)
         switch (ev[i].kind) {
         case TY_STROKE: type(&ev[i]); break;
         case TY_COMMAND: command(ev[i].byte); break;
-        case TY_UNMAPPED: printf("%sno C128 key for 0x%02x\n", proto_on ? "warn " : "", ev[i].byte); break;
+        case TY_UNMAPPED:
+            if (ev[i].byte == '{') printf("%sunknown or unfinished {token}, skipped\n", proto_on ? "warn " : "");
+            else printf("%sno C128 key for 0x%02x\n", proto_on ? "warn " : "", ev[i].byte);
+            break;
         default: break;
         }
     }
