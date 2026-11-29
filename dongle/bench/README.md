@@ -225,6 +225,25 @@ make c128 ARGS='cmd "press shift+home" status'
 It waits for each line's `ok` before sending the next, so a listing of any length goes in
 without filling the dongle's buffer, and it leaves the dongle in raw mode for `make monitor`.
 
+### Wi-Fi and the web page
+
+The dongle joins your network and serves a page for typing without a terminal.  Set the
+network once from the protocol (the password goes to the dongle only; it keeps it in its own
+flash):
+
+```
+make c128 ARGS='cmd "wifi MyNetwork mypassword"'      # quote a name with spaces: "\"My Net\""
+make c128 ARGS='cmd wifi'                              # ok 192.168.1.20 MyNetwork
+```
+
+Then open `http://c128-dongle.local/` (or the address).  The page pastes a listing (tokens
+work, and a box for listings written in capitals), has buttons for RETURN, RUN/STOP, RUN/STOP
++ RESTORE, CLR, the cursor and F keys, the three locks, the typing speed, and a line for any
+protocol command.  Behind it, `POST /api/cmd` takes protocol lines in its body and streams back
+one `ok`/`err` line per command as each finishes; `GET /api/status` is the status line, now with
+`wifi=`.  There is no login yet: anything on your network can type on the C128.  `wifi off`
+forgets the network.
+
 The character map is tested on the host: `make test` runs `test/test_typist.c`, which checks it
 against the C128's matrix, and `test/test_proto.c` for the protocol's parsing and key names.
 

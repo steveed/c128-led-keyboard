@@ -104,12 +104,32 @@ static void test_settings(void)
           parse("speed 60 40 x")->cmd == P_ERR && parse("speed")->cmd == P_ERR, "bad speeds");
 }
 
+static void test_wifi(void)
+{
+    parse("wifi");
+    CHECK(p.cmd == P_WIFI && !p.ssid && !p.pass, "wifi alone shows");
+    parse("wifi off");
+    CHECK(p.cmd == P_WIFI && p.ssid && !*p.ssid, "wifi off forgets");
+    parse("wifi homenet hunter22secret");
+    CHECK(p.cmd == P_WIFI && strcmp(p.ssid, "homenet") == 0 && strcmp(p.pass, "hunter22secret") == 0, "wifi ssid pass");
+    parse("wifi \"my home net\" \"pass with spaces\"");
+    CHECK(p.cmd == P_WIFI && strcmp(p.ssid, "my home net") == 0 && strcmp(p.pass, "pass with spaces") == 0,
+          "quoted: '%s' '%s'", p.ssid ? p.ssid : "", p.pass ? p.pass : "");
+    parse("wifi HomeNet CaseMatters1");         // names and passwords keep their case
+    CHECK(p.cmd == P_WIFI && strcmp(p.ssid, "HomeNet") == 0 && strcmp(p.pass, "CaseMatters1") == 0, "case kept");
+    CHECK(parse("wifi net short")->cmd == P_ERR, "a password under 8 characters");
+    CHECK(parse("wifi net")->cmd == P_ERR, "no password");
+    CHECK(parse("wifi a b c")->cmd == P_ERR, "three words");
+    CHECK(parse("wifi \"unclosed pass12345")->cmd == P_ERR, "unclosed quote");
+}
+
 int main(void)
 {
     test_simple_commands();
     test_type();
     test_keys();
     test_settings();
+    test_wifi();
     printf("proto: %s\n", failures ? "FAILED" : "ok");
     return failures ? 1 : 0;
 }

@@ -1,15 +1,23 @@
 # `idf.py -DDONGLE=1 build`: the breadboard dongle (dongle.c types what the USB console sends)
 # instead of the keyboard; bench rig pins, no scan, no LEDs
+# Requirements are read in an early pass that doesn't see -DDONGLE, so they're the same for
+# every build; Wi-Fi and the web server are only linked where they're used.
+set(APP_REQUIRES driver esp_driver_rmt esp_driver_usb_serial_jtag esp_driver_uart nvs_flash esp_timer vfs
+    esp_wifi esp_netif esp_event esp_http_server)
 if(DONGLE)
-    set(APP_SRCS "dongle.c" "typist.c" "proto.c" "ch446q.c" "locks.c")
+    # Wi-Fi, mDNS (espressif/mdns, main/idf_component.yml) and the web page
+    set(APP_SRCS "dongle.c" "core.c" "typist.c" "proto.c" "ch446q.c" "locks.c" "wifi.c" "web.c")
+    set(APP_EMBED "web/index.html")
 else()
     set(APP_SRCS "main.c" "matrix.c" "ch446q.c" "locks.c" "leds.c" "led_engine.c" "ws2812.c")
+    set(APP_EMBED "")
 endif()
 
 idf_component_register(
     SRCS ${APP_SRCS}
     INCLUDE_DIRS "."
-    REQUIRES driver esp_driver_rmt esp_driver_usb_serial_jtag esp_driver_uart nvs_flash esp_timer vfs
+    REQUIRES ${APP_REQUIRES}
+    EMBED_TXTFILES ${APP_EMBED}
 )
 
 # `idf.py -DMATRIX_DIRECT_COLUMNS=1 build`: one GPIO per column, no decoder (Wokwi simulator only)

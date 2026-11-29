@@ -17,9 +17,12 @@
 //   restore                       RESTORE for 100 ms;  runstop-restore  RUN/STOP + RESTORE
 //   case normal|swap              the type command's case mapping (ctrl-] u in raw mode)
 //   speed <hold_ms> <gap_ms>      typing speed (20-500, 10-500)
-//   status                        ok shift=0 caps=0 4080=0 case=normal hold=40 gap=30 held=0
+//   status                        ok shift=0 caps=0 4080=0 case=normal hold=40 gap=30 held=0 wifi=off
 //   keys                          ok and every key name
-//   raw                           back to raw mode
+//   wifi                          ok and the network state: off, connecting, or the address
+//   wifi <ssid> <password>        join a network and save it (quote a name with spaces:
+//                                 wifi "my net" secret); wifi off forgets it
+//   raw                           back to raw mode (USB console only)
 //
 // Key names are keymap.h's legends, matched ignoring case, spaces and - / _ (so "clrhome",
 // "Clr/Home" and "CLR-HOME" are the same key), plus aliases: shift (right SHIFT), lshift,
@@ -32,7 +35,7 @@
 
 typedef enum {
     P_EMPTY, P_ERR, P_PING, P_TYPE, P_PRESS, P_HOLD, P_RELEASE, P_RELEASE_ALL, P_LOCK,
-    P_RESTORE, P_RUNSTOP_RESTORE, P_CASE, P_SPEED, P_STATUS, P_KEYS, P_RAW,
+    P_RESTORE, P_RUNSTOP_RESTORE, P_CASE, P_SPEED, P_STATUS, P_KEYS, P_RAW, P_WIFI,
 } proto_cmd_t;
 
 #define PROTO_MAX_KEYS 8
@@ -50,6 +53,7 @@ typedef struct {
     int lock;                                 // P_LOCK: PROTO_LOCK_*
     bool on;                                  // P_LOCK; P_CASE: true = swap
     int hold_ms, gap_ms;                      // P_SPEED
+    char *ssid, *pass;                        // P_WIFI: both NULL to show, ssid "" to forget
 } proto_t;
 
 // Parse one line (without its newline).  The line is modified: P_TYPE's text points into it.
