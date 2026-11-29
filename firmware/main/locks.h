@@ -8,6 +8,7 @@ void locks_init(void);                 // loads saved state and applies it to th
 bool locks_get(lock_t which);
 void locks_set(lock_t which, bool on); // applies and saves
 void locks_toggle(lock_t which);
+void locks_reapply(void);              // drive every lock again (after ch446q_reset)
 
 // RESTORE: hard-wired switch, sensed through D3, pressable through Q3
 bool restore_pressed(void);

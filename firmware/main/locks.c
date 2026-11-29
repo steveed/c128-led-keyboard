@@ -9,6 +9,13 @@
 static const char *TAG = "locks";
 static const char *KEYS[LOCK_COUNT] = {"shift", "caps", "c4080"};
 static bool state[LOCK_COUNT];
+
+// 40/80 when nothing is saved yet: on (80 columns) for the keyboard; off for the dongle
+// (-DLOCK_4080_DEFAULT=0), where the 128D's own 40/80 key must still work and the FET can only
+// pull the line low
+#ifndef LOCK_4080_DEFAULT
+#define LOCK_4080_DEFAULT 1
+#endif
 static nvs_handle_t nvs;
 
 // SHIFT LOCK is the left-shift crosspoint held closed: host row 7, column 1
@@ -43,7 +50,7 @@ void locks_init(void)
     ESP_ERROR_CHECK(err);
     ESP_ERROR_CHECK(nvs_open("locks", NVS_READWRITE, &nvs));
     for (int i = 0; i < LOCK_COUNT; i++) {
-        uint8_t v = (i == LOCK_4080) ? 1 : 0;          // default: 80 columns, locks off
+        uint8_t v = (i == LOCK_4080) ? LOCK_4080_DEFAULT : 0;   // other locks default off
         nvs_get_u8(nvs, KEYS[i], &v);
         state[i] = v;
         apply(i);
@@ -64,6 +71,11 @@ void locks_set(lock_t which, bool on)
 }
 
 void locks_toggle(lock_t which) { locks_set(which, !state[which]); }
+
+void locks_reapply(void)
+{
+    for (int i = 0; i < LOCK_COUNT; i++) apply(i);
+}
 
 bool restore_pressed(void) { return gpio_get_level(PIN_RESTORE_SENSE) == 0; }
 void restore_drive(bool press) { gpio_set_level(PIN_RESTORE_GATE, press); }

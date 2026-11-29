@@ -3,16 +3,18 @@
 #
 #   make build        compile for the bench rig (first run pulls the ~2 GB image, a few minutes)
 #   make build-rev3   compile for the rev 3 board (6 x 20 matrix) into build-rev3/
+#   make build-dongle compile the breadboard dongle (types what the console sends) into build-dongle/
 #   make build-wokwi  compile the simulator variant into build-wokwi/ (see wokwi/README.md)
 #   make sim          run the simulator build headless in wokwi-cli, console on this terminal
 #   make sim-test     run wokwi/smoke.scenario.yaml against the simulator build (CI-style pass/fail)
-#   make test         host tests for the LED engine (both boards), with the container's gcc
+#   make test         host tests: the LED engine (both boards) and the dongle's typist, with the container's gcc
 #   make menuconfig   ESP-IDF configuration UI
-#   make flash        write bootloader + partitions + app over the devkit's USB port
+#   make flash        write bootloader + partitions + app over the devkit's USB port (BUILD=build-dongle for the dongle)
 #   make monitor      serial console at 115200 (quit: ctrl-a then k)
 #   make clean
 
 COMPOSE := docker compose -f ../docker-compose.yml
+BUILD   ?= build
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 VENV    := .venv
 ESPTOOL := $(VENV)/bin/esptool.py
@@ -26,6 +28,9 @@ build:
 build-rev3:
 	$(COMPOSE) run --rm idf idf.py -B build-rev3 -DSDKCONFIG=build-rev3/sdkconfig -DBOARD_REV3=1 build
 
+build-dongle:
+	$(COMPOSE) run --rm idf idf.py -B build-dongle -DSDKCONFIG=build-dongle/sdkconfig -DDONGLE=1 build
+
 # simulator build: UART console, columns driven straight from GPIO (no decoder), own build dir
 build-wokwi:
 	$(COMPOSE) run --rm idf idf.py -B build-wokwi -DSDKCONFIG=build-wokwi/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.wokwi" -DMATRIX_DIRECT_COLUMNS=1 build
@@ -38,10 +43,12 @@ sim-test: build-wokwi
 
 # The LED engine's frame maths has no ESP-IDF calls, so it is tested on the host.
 TEST_CC := gcc -std=c11 -O1 -Wall -Wextra -Werror -Imain -o /tmp/led_test test/test_led_engine.c main/led_engine.c -lm
+TYPIST_CC := gcc -std=c11 -O1 -Wall -Wextra -Werror -Imain -o /tmp/typist_test test/test_typist.c main/typist.c
 test:
 	$(COMPOSE) run --rm --entrypoint sh idf -c '\
 		$(TEST_CC) -DBOARD_REV3=1 -DBOARD_NAME=\"rev3\" && /tmp/led_test && \
-		$(TEST_CC) -DBOARD_NAME=\"bench\" && /tmp/led_test'
+		$(TEST_CC) -DBOARD_NAME=\"bench\" && /tmp/led_test && \
+		$(TYPIST_CC) && /tmp/typist_test'
 
 menuconfig:
 	$(COMPOSE) run --rm idf idf.py menuconfig
@@ -56,9 +63,9 @@ $(ESPTOOL):
 flash: $(ESPTOOL)
 	@test -n "$(PORT)" || (echo "no /dev/cu.usbmodem* found; plug the devkit's USB port (not UART) in, or pass PORT=" && exit 1)
 	$(ESPTOOL) --chip esp32s3 --port $(PORT) --baud 921600 write_flash \
-	    0x0 build/bootloader/bootloader.bin \
-	    0x8000 build/partition_table/partition-table.bin \
-	    0x10000 build/c128kb.bin
+	    0x0 $(BUILD)/bootloader/bootloader.bin \
+	    0x8000 $(BUILD)/partition_table/partition-table.bin \
+	    0x10000 $(BUILD)/c128kb.bin
 
 monitor:
 	@test -n "$(PORT)" || (echo "no /dev/cu.usbmodem* found" && exit 1)
@@ -67,4 +74,4 @@ monitor:
 keymap:
 	python3 tools/gen_keymap.py
 
-.PHONY: test build build-rev3 build-wokwi sim sim-test menuconfig clean flash monitor keymap
+.PHONY: test build build-rev3 build-dongle build-wokwi sim sim-test menuconfig clean flash monitor keymap

@@ -8,7 +8,12 @@ host lines, so keys can come from the rev 3 keyboard over the radio, from an app
 
 Status (2026-11-27): **schematic generated and ERC-clean; footprints drawn; board placed and
 routed (autorouted, the USB nets at J1 and U5 finished by hand); DRC clean and matching the
-schematic; firmware not started.**
+schematic; breadboard version and its firmware written, not yet tried on a 128D.**
+
+A breadboard version from the bench parts (a devkit and a CH446Q on its adapter, on a ribbon
+to the 128D's DB25) types on a 128D from a terminal on the Mac, to test the matrix and the key
+combinations first; the pass-through, lock lines and RESTORE come in a second stage.  Wiring,
+firmware and tests are in [bench/README.md](bench/README.md).
 
 ## Files
 
@@ -120,4 +125,7 @@ LCSC numbers are in the script; check each on lcsc.com before ordering.
   U5 sits between the USB-A and the USB-C, just in from the north edge (139, 83), where its
   lines to both ports are shortest.  The USB-C pair's layer change beside J1, its A7/B7 crossing
   and the last stubs into U5 were routed by hand.
-- **Firmware:** the dongle app, sharing the keyboard firmware's crosspoint driver.
+- **Firmware:** started for the breadboard (`firmware/main/dongle.c`, `make build-dongle`):
+  it types what the USB console sends, sharing the keyboard firmware's crosspoint and lock
+  drivers.  Still to come: the dongle board's own pins, the radio link from the keyboard, the
+  USB-A keyboard and the CH442E switch.
