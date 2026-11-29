@@ -122,16 +122,36 @@ def decode_screen(codes, lower, reverse_marks=False):
     return "\n".join(lines)
 
 
+def steady(address, default):
+    """A register read three times, the value seen most: in 128 mode a DMA read of $D000-$DFFF
+    now and then lands while the MMU has RAM there, not I/O."""
+    seen = [r[0] for r in (read_mem(address, 1) for _ in range(3)) if r]
+    return max(set(seen), key=seen.count) if seen else default
+
+
+def text_score(codes):
+    """How much a block looks like a text screen: spaces, letters, digits and punctuation."""
+    return sum(1 for c in codes if (c & 0x7F) <= 63)
+
+
 def read_screen():
-    regs = read_mem(0xD018, 1)
-    bank = read_mem(0xDD00, 1)
-    d018 = regs[0] if regs else 0x15
-    dd00 = bank[0] if bank else 0x97
-    base = (3 - (dd00 & 3)) * 0x4000 + ((d018 >> 4) & 0x0F) * 0x400
+    # $D018 says where the screen is, but in 128 mode a DMA read of it can land while the MMU has
+    # RAM at $D000 (it does every time while BASIC waits in GETKEY).  So take every place the
+    # screen could be (what $D018 says, the C128 screen editor's copy of it at $0A2C, the default
+    # $0400) and use the one that reads most like text.
+    dd00 = steady(0xDD00, 0x97)
+    bank = (3 - (dd00 & 3)) * 0x4000
+    candidates = {}
+    for reg, vic_bank in ((steady(0xD018, 0x15), bank), (read_mem(0x0A2C, 1)[0], 0), (0x15, 0)):
+        base = vic_bank + ((reg >> 4) & 0x0F) * 0x400
+        if base not in candidates:
+            codes = read_mem(base, 1000)
+            if len(codes) == 1000:
+                candidates[base] = (text_score(codes), reg, codes)
+    if not candidates:
+        raise RuntimeError("couldn't read screen memory")
+    base, (_, d018, codes) = max(candidates.items(), key=lambda kv: kv[1][0])
     lower = bool(d018 & 0x02)
-    codes = read_mem(base, 1000)
-    if len(codes) < 1000:
-        raise RuntimeError(f"read only {len(codes)} bytes of screen memory")
     text = decode_screen(codes, lower, reverse_marks=True)
     return f"40-column screen at ${base:04X}, {'lower' if lower else 'upper'} case set; reversed spaces show as █\n" + text
 
@@ -301,6 +321,8 @@ def selftest():
     menu[0:6] = b"Flash "
     menu[40], menu[41], menu[42] = 1, 2, 3
     assert decode_menu(menu) == "Flash\n┌─┐", decode_menu(menu)
+    junk = bytes([0x66] * 1000)                       # a bitmap or font, not text
+    assert text_score(codes) > text_score(junk)
     assert handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
     r = handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert len(r["result"]["tools"]) == len(TOOLS)
