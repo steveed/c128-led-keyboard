@@ -27,7 +27,7 @@ static void test_simple_commands(void)
         {"ping", P_PING}, {"PING", P_PING}, {"  status  ", P_STATUS}, {"keys", P_KEYS},
         {"raw", P_RAW}, {"restore", P_RESTORE}, {"runstop-restore", P_RUNSTOP_RESTORE},
         {"release all", P_RELEASE_ALL}, {"release ALL", P_RELEASE_ALL}, {"", P_EMPTY},
-        {"   ", P_EMPTY}, {"ping\r", P_PING}, {"bogus", P_ERR}, {"type", P_TYPE},
+        {"   ", P_EMPTY}, {"ping\r", P_PING}, {"bogus", P_ERR}, {"type", P_TYPE}, {"cancel", P_CANCEL},
     };
     for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++)
         CHECK(parse(T[i].line)->cmd == T[i].cmd, "'%s' parsed as %d, want %d", T[i].line, p.cmd, T[i].cmd);

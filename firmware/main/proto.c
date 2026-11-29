@@ -164,6 +164,7 @@ void proto_parse(char *line, proto_t *p)
 
     p->cmd = P_ERR;
     if (word_is(line, "ping")) p->cmd = P_PING;
+    else if (word_is(line, "cancel")) p->cmd = P_CANCEL;
     else if (word_is(line, "status")) p->cmd = P_STATUS;
     else if (word_is(line, "keys")) p->cmd = P_KEYS;
     else if (word_is(line, "raw")) p->cmd = P_RAW;

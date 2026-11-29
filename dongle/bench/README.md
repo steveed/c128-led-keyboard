@@ -213,6 +213,7 @@ line once it has finished, so a program knows when the C128 is done typing.  Sen
 | `restore`, `runstop-restore` | RESTORE, RUN/STOP + RESTORE |
 | `case normal\|swap`, `speed <hold> <gap>` | `type`'s case mapping and speed |
 | `status`, `keys`, `ping`, `raw` | state, every key name, a no-op, back to raw mode |
+| `cancel` | stop what is typing, at once (see below) |
 
 Key names are the legends in `firmware/main/keymap.h`, matched ignoring case, spaces and `- /
 _`, with aliases such as `shift`, `ctrl`, `cbm`, `home`, `del`, `up`, `runstop` and `plus`.
@@ -227,6 +228,17 @@ make c128 ARGS='cmd "press shift+home" status'
 
 It waits for each line's `ok` before sending the next, so a listing of any length goes in
 without filling the dongle's buffer, and it leaves the dongle in raw mode for `make monitor`.
+
+### Stopping it
+
+Typing can always be stopped mid-run, from anywhere: **ctrl-X** on the USB console (in raw mode
+and in the protocol; it never reaches the C128, and it drops the input queued behind it), ctrl-C
+in `make c128`, the page's **Cancel** button (`POST /api/cancel`), or MCP's `cancel` tool.  The
+key down is let go at once, the rest is dropped, and the command answers `err cancelled`; web
+and MCP requests still waiting their turn answer the same.  This matters because a client that
+gives up (an MCP call that times out) doesn't stop the dongle, which would otherwise type to
+the end.  The web server answers status and cancel while it types: requests that type run in a
+worker task, one at a time.
 
 ### Wi-Fi and the web page
 
@@ -266,6 +278,7 @@ claude mcp add --transport http c128 http://c128-dongle.local/mcp --header "Auth
 | `set_lock` | SHIFT LOCK, CAPS LOCK, 40/80 on or off |
 | `restore`, `runstop_restore` | RESTORE; RUN/STOP + RESTORE |
 | `status`, `list_keys` | the dongle's state; every key name |
+| `cancel` | stop whatever is typing, and what is queued behind it |
 
 With an Ultimate-II+ (or II+L, or an Ultimate 64) in the expansion port, a second server lets the AI
 load programs and see the 40-column screen, so it can check its own typing.

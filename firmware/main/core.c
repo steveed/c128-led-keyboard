@@ -23,6 +23,13 @@ static int hold_ms = 40, gap_ms = 30;
 static bool swap_case;
 
 static SemaphoreHandle_t mutex;
+static int depth;                       // how deep the holder is in core_lock (holder only)
+
+// Cancelling: core_cancel() bumps cancel_gen from any task, without the lock.  The work under
+// way took op_gen when it first locked, so it sees the change and stops at its next key; work
+// queued elsewhere (the web server's jobs, the console's bytes) compares its own stamp.
+static volatile uint32_t cancel_gen;
+static uint32_t op_gen;
 static uint8_t shift_r, shift_c, ctrl_r, ctrl_c, cbm_r, cbm_c, return_r, return_c;
 
 #define MAX_HELD 16           // keys "hold" left closed
@@ -38,8 +45,34 @@ void core_init(void)
     typist_key("Return", &return_r, &return_c);
 }
 
-void core_lock(void) { xSemaphoreTakeRecursive(mutex, portMAX_DELAY); }
-void core_unlock(void) { xSemaphoreGiveRecursive(mutex); }
+void core_lock(void)
+{
+    xSemaphoreTakeRecursive(mutex, portMAX_DELAY);
+    if (depth++ == 0) op_gen = cancel_gen;
+}
+
+void core_unlock(void)
+{
+    depth--;
+    xSemaphoreGiveRecursive(mutex);
+}
+
+void core_cancel(void) { cancel_gen++; }
+uint32_t core_cancel_gen(void) { return cancel_gen; }
+bool core_busy(void) { return depth > 0; }
+static bool cancelled(void) { return op_gen != cancel_gen; }
+
+// a delay that ends early on a cancel; true if it did
+static bool wait(int ms)
+{
+    while (ms > 0) {
+        int step = ms < 10 ? ms : 10;
+        vTaskDelay(pdMS_TO_TICKS(step));
+        ms -= step;
+        if (cancelled()) return true;
+    }
+    return false;
+}
 
 static void mods(uint8_t m, bool on)
 {
@@ -53,14 +86,14 @@ void core_stroke(const ty_event_t *e, uint8_t extra_mods)
     if (e->kind != TY_STROKE) return;
     core_lock();
     uint8_t m = e->mods | extra_mods;
-    for (int i = 0; i < (e->count ? e->count : 1); i++) {   // {3 DOWN} is three strokes
+    for (int i = 0; i < (e->count ? e->count : 1) && !cancelled(); i++) {   // {3 DOWN} is three strokes
         if (m) { mods(m, true); vTaskDelay(pdMS_TO_TICKS(MOD_SETTLE_MS)); }
         ch446q_set(e->row, e->col, true);
-        vTaskDelay(pdMS_TO_TICKS(hold_ms));
+        bool stop = wait(hold_ms);             // a cancel lets go of the key straight away
         ch446q_set(e->row, e->col, false);
         if (m) mods(m, false);
-        vTaskDelay(pdMS_TO_TICKS(gap_ms));
-        if (e->row == return_r && e->col == return_c) vTaskDelay(pdMS_TO_TICKS(RETURN_SETTLE_MS));
+        if (stop || wait(gap_ms)) break;
+        if (e->row == return_r && e->col == return_c && wait(RETURN_SETTLE_MS)) break;
     }
     core_unlock();
 }
@@ -85,7 +118,7 @@ static void warn_unmapped(const ty_event_t *e, core_out_fn warn, void *ctx)
 
 static void run_events(ty_event_t *ev, int n, core_out_fn warn, void *ctx)
 {
-    for (int k = 0; k < n; k++) {
+    for (int k = 0; k < n && !cancelled(); k++) {
         switch (ev[k].kind) {
         case TY_STROKE: core_stroke(&ev[k], 0); break;
         case TY_UNMAPPED: warn_unmapped(&ev[k], warn, ctx); break;
@@ -102,7 +135,7 @@ void core_type(const char *text, size_t len, core_out_fn warn, void *ctx)
     typist_init(&t);
     t.swap_case = swap_case;
     ty_event_t ev[TY_MAX_EVENTS];
-    for (size_t i = 0; i < len; i++) run_events(ev, typist_feed(&t, (uint8_t)text[i], ev), warn, ctx);
+    for (size_t i = 0; i < len && !cancelled(); i++) run_events(ev, typist_feed(&t, (uint8_t)text[i], ev), warn, ctx);
     run_events(ev, typist_idle(&t, ev), warn, ctx);
     if (t.in_tok) out_line(warn, ctx, "warn unknown or unfinished {token}, skipped");
     core_unlock();
@@ -156,16 +189,17 @@ void core_set_speed(int h, int g)
     core_unlock();
 }
 
+// no lock: it answers while something types, and the values it reads are single words
 void core_status(char *buf, size_t n)
 {
-    core_lock();
     char net[64];
     wifi_describe(net, sizeof net);
     char *sp = strchr(net, ' ');               // the address, "off" or "connecting"
     if (sp) *sp = 0;
     snprintf(buf, n, "shift=%d caps=%d 4080=%d case=%s hold=%d gap=%d held=%d wifi=%s", locks_get(LOCK_SHIFT),
              locks_get(LOCK_CAPS), locks_get(LOCK_4080), swap_case ? "swap" : "normal", hold_ms, gap_ms, held_n, net);
-    core_unlock();
+    size_t l = strlen(buf);
+    snprintf(buf + l, n - l, " busy=%d", core_busy());
 }
 
 static int held_find(uint8_t r, uint8_t c)
@@ -181,10 +215,10 @@ static void press(const proto_t *p)
     for (int i = 0; i < last; i++) ch446q_set(p->row[i], p->col[i], true);
     if (last) vTaskDelay(pdMS_TO_TICKS(MOD_SETTLE_MS));
     ch446q_set(p->row[last], p->col[last], true);
-    vTaskDelay(pdMS_TO_TICKS(hold_ms));
+    bool stop = wait(hold_ms);
     for (int i = last; i >= 0; i--)            // a key that "hold" holds stays down
         if (held_find(p->row[i], p->col[i]) < 0) ch446q_set(p->row[i], p->col[i], false);
-    vTaskDelay(pdMS_TO_TICKS(gap_ms));
+    if (!stop) wait(gap_ms);
 }
 
 static bool hold(const proto_t *p)
@@ -213,11 +247,46 @@ proto_cmd_t core_exec(char *line, core_out_fn out, void *ctx)
     proto_t p;
     proto_parse(line, &p);
     if (p.cmd == P_EMPTY || p.cmd == P_RAW) return p.cmd;
+
+    // these answer at once, without the lock, even while something else types
+    switch (p.cmd) {
+    case P_ERR: out_line(out, ctx, "err %s", p.err); return p.cmd;
+    case P_PING: out_line(out, ctx, "ok"); return p.cmd;
+    case P_CANCEL: {
+        bool was = core_busy();
+        core_cancel();
+        out_line(out, ctx, was ? "ok cancelled" : "ok nothing was typing");
+        return p.cmd;
+    }
+    case P_STATUS: {
+        char s[140];
+        core_status(s, sizeof s);
+        out_line(out, ctx, "ok %s", s);
+        return p.cmd;
+    }
+    case P_KEYS: {
+        // spaces dropped from the names: they match without them
+        char buf[900] = "ok";
+        size_t n = 2;
+        for (int i = 0; proto_key_name(i) && n < sizeof buf - 24; i++) {
+            buf[n++] = ' ';
+            for (const char *c = proto_key_name(i); *c; c++)
+                if (*c != ' ') buf[n++] = *c;
+        }
+        buf[n] = 0;
+        if (out) out(ctx, buf);
+        return p.cmd;
+    }
+    default: break;
+    }
+
     core_lock();
     switch (p.cmd) {
-    case P_ERR: out_line(out, ctx, "err %s", p.err); break;
-    case P_TYPE: core_type(p.text, p.len, out, ctx); out_line(out, ctx, "ok"); break;
-    case P_PRESS: press(&p); out_line(out, ctx, "ok"); break;
+    case P_TYPE:
+        core_type(p.text, p.len, out, ctx);
+        out_line(out, ctx, cancelled() ? "err cancelled" : "ok");
+        break;
+    case P_PRESS: press(&p); out_line(out, ctx, cancelled() ? "err cancelled" : "ok"); break;
     case P_HOLD:
         if (hold(&p)) out_line(out, ctx, "ok");
         else out_line(out, ctx, "err too many keys held");
@@ -235,26 +304,6 @@ proto_cmd_t core_exec(char *line, core_out_fn out, void *ctx)
     case P_RUNSTOP_RESTORE: core_runstop_restore(); out_line(out, ctx, "ok"); break;
     case P_CASE: swap_case = p.on; out_line(out, ctx, "ok"); break;
     case P_SPEED: core_set_speed(p.hold_ms, p.gap_ms); out_line(out, ctx, "ok"); break;
-    case P_STATUS: {
-        char s[120];
-        core_status(s, sizeof s);
-        out_line(out, ctx, "ok %s", s);
-        break;
-    }
-    case P_KEYS: {
-        // spaces dropped from the names: they match without them
-        char buf[900] = "ok";
-        size_t n = 2;
-        for (int i = 0; proto_key_name(i) && n < sizeof buf - 24; i++) {
-            buf[n++] = ' ';
-            for (const char *c = proto_key_name(i); *c; c++)
-                if (*c != ' ') buf[n++] = *c;
-        }
-        buf[n] = 0;
-        if (out) out(ctx, buf);
-        break;
-    }
-    case P_PING: out_line(out, ctx, "ok"); break;
     case P_TOKEN:
         if (p.on) auth_regenerate();
         out_line(out, ctx, "ok %s", auth_token());

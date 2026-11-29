@@ -6,6 +6,7 @@
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include "proto.h"
 #include "typist.h"
 
@@ -31,9 +32,16 @@ void core_restore(void);              // RESTORE for 100 ms
 void core_runstop_restore(void);
 void core_release_all(void);          // every switch open, saved locks back on, nothing held
 
+// Stop what is typing now, from any task: it lets go of its key, drops the rest, and its
+// command answers "err cancelled".  Work queued elsewhere checks core_cancel_gen() against the
+// value it took when queued.  Status, ping, keys and cancel never wait for the lock.
+void core_cancel(void);
+uint32_t core_cancel_gen(void);
+bool core_busy(void);
+
 bool core_swap_case(void);
 void core_set_swap_case(bool on);
 void core_speed(int *hold_ms, int *gap_ms);
 void core_set_speed(int hold_ms, int gap_ms);
-// "shift=0 caps=0 4080=0 case=normal hold=40 gap=30 held=0 wifi=192.168.1.20" (or off, connecting)
+// "shift=0 caps=0 4080=0 case=normal hold=40 gap=30 held=0 wifi=192.168.1.20 busy=0"
 void core_status(char *buf, size_t n);
