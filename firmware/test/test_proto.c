@@ -61,8 +61,8 @@ static void test_keys(void)
     parse("release lshift");
     CHECK(p.cmd == P_RELEASE && p.nkeys == 1 && key_at(0, 7, 1), "lshift");
     static const struct { const char *name; int row, col; } K[] = {
-        {"runstop", 7, 7}, {"Run/Stop", 7, 7}, {"up", 3, 10}, {"crsr-down", 4, 10}, {"left", 5, 10},
-        {"right", 6, 10}, {"home", 3, 6}, {"del", 0, 0}, {"f1", 4, 0}, {"F7", 3, 0}, {"esc", 0, 9},
+        {"runstop", 7, 7}, {"Run/Stop", 7, 7}, {"down", 7, 0}, {"crsr-down", 4, 10}, {"crsrvert", 7, 0},
+        {"right", 2, 0}, {"home", 3, 6}, {"del", 0, 0}, {"f1", 4, 0}, {"F7", 3, 0}, {"esc", 0, 9},
         {"tab", 3, 8}, {"space", 4, 7}, {"a", 2, 1}, {"Z", 4, 1}, {"1", 0, 7}, {"plus", 0, 5},
         {"-", 3, 5}, {"/", 7, 6}, {"pound", 0, 6}, {"cbm", 5, 7}, {"commodore", 5, 7},
         {"num5", 2, 8}, {"help", 0, 8}, {"noscroll", 7, 10}, {"linefeed", 3, 9},
@@ -73,6 +73,10 @@ static void test_keys(void)
         CHECK(ok && r == K[i].row && c == K[i].col, "key '%s': %d (%d,%d), want (%d,%d)", K[i].name, ok, r, c,
               K[i].row, K[i].col);
     }
+    parse("press up");
+    CHECK(p.cmd == P_PRESS && p.nkeys == 2 && key_at(0, 4, 6) && key_at(1, 7, 0), "up = shift + crsr vert");
+    parse("press ctrl+left");
+    CHECK(p.cmd == P_PRESS && p.nkeys == 3 && key_at(0, 2, 7) && key_at(1, 4, 6) && key_at(2, 2, 0), "ctrl+left");
     uint8_t r, c;
     CHECK(!proto_key("capslock", &r, &c) && !proto_key("40/80", &r, &c) && !proto_key("shiftlock", &r, &c),
           "lock keys are not keys");
@@ -104,12 +108,35 @@ static void test_settings(void)
           parse("speed 60 40 x")->cmd == P_ERR && parse("speed")->cmd == P_ERR, "bad speeds");
 }
 
+static void test_wifi(void)
+{
+    parse("wifi");
+    CHECK(p.cmd == P_WIFI && !p.ssid && !p.pass, "wifi alone shows");
+    parse("wifi off");
+    CHECK(p.cmd == P_WIFI && p.ssid && !*p.ssid, "wifi off forgets");
+    parse("wifi homenet hunter22secret");
+    CHECK(p.cmd == P_WIFI && strcmp(p.ssid, "homenet") == 0 && strcmp(p.pass, "hunter22secret") == 0, "wifi ssid pass");
+    parse("wifi \"my home net\" \"pass with spaces\"");
+    CHECK(p.cmd == P_WIFI && strcmp(p.ssid, "my home net") == 0 && strcmp(p.pass, "pass with spaces") == 0,
+          "quoted: '%s' '%s'", p.ssid ? p.ssid : "", p.pass ? p.pass : "");
+    parse("wifi HomeNet CaseMatters1");         // names and passwords keep their case
+    CHECK(p.cmd == P_WIFI && strcmp(p.ssid, "HomeNet") == 0 && strcmp(p.pass, "CaseMatters1") == 0, "case kept");
+    CHECK(parse("wifi net short")->cmd == P_ERR, "a password under 8 characters");
+    CHECK(parse("wifi net")->cmd == P_ERR, "no password");
+    CHECK(parse("wifi a b c")->cmd == P_ERR, "three words");
+    CHECK(parse("wifi \"unclosed pass12345")->cmd == P_ERR, "unclosed quote");
+}
+
 int main(void)
 {
     test_simple_commands();
     test_type();
     test_keys();
     test_settings();
+    test_wifi();
+    CHECK(parse("token")->cmd == P_TOKEN && !p.on, "token");
+    CHECK(parse("token new")->cmd == P_TOKEN && p.on, "token new");
+    CHECK(parse("token old")->cmd == P_ERR, "token old");
     printf("proto: %s\n", failures ? "FAILED" : "ok");
     return failures ? 1 : 0;
 }

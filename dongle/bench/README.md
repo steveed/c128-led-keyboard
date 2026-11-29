@@ -162,8 +162,22 @@ on the C128.  Lower-case letters type the key alone and upper case types SHIFT w
 the C128 in its lower/upper case mode.  BASIC keywords need the unshifted keys, so type or
 paste them in lower case, or turn on `ctrl-] u` for a listing written in capitals.  Symbols go to the key that carries them; `\` is £, `^`
 the up arrow, `_` the left arrow.  Return, backspace (INST/DEL), Tab, the arrow keys, Home,
-F1-F8 and Esc work; ctrl-C is RUN/STOP; other ctrl-letters are CTRL+letter.  `{ } | ~` and
-the backquote have no C128 key and are reported on the console.  `screen` keeps ctrl-A for
+F1-F8 and Esc work; ctrl-C is RUN/STOP; other ctrl-letters are CTRL+letter.  `} | ~` and
+the backquote have no C128 key and are reported on the console.  The arrows (the terminal's, the page's, `{UP}` and
+the like, `press up`) are the C64's two cursor keys, with SHIFT for up and left, so they work in
+C64 mode and in cartridge menus such as the Ultimate's; the C128's own four arrow keys sit on the
+extra K lines, which only 128 mode scans (`press crsr-up` still reaches them).
+
+Listing tokens in braces type the key that makes the character, so a listing printed for
+magazines or by petcat pastes as it is: `{CLR}` `{HOME}` `{UP}` `{DOWN}` `{LEFT}` `{RIGHT}`
+`{INST}` `{DEL}`, `{RVS ON}` `{RVS OFF}`, the colors `{BLK}` `{WHT}` `{RED}` `{CYN}` `{PUR}`
+`{GRN}` `{BLU}` `{YEL}` (CTRL+1-8) and `{ORNG}` `{BRN}` `{LRED}` `{GRY1}` `{GRY2}` `{LGRN}`
+`{LBLU}` `{GRY3}` (C=+1-8), `{SPACE}` `{PI}` `{POUND}` `{ESC}`, and graphics as `{CBM-A}` or
+`{SHIFT-*}`.  A count repeats it: `{3 DOWN}`, `{8 SHIFT-*}`.  Case and spaces inside the braces
+don't matter.  `{F1}` and the other function keys aren't tokens: the C128's F keys type their
+KEY strings, not the codes a C64 listing means.  An unknown token is reported and skipped.
+`make c128 ARGS='file ../dongle/bench/tokens.bas'` types a sample with colors, reverse,
+cursor moves and a box of line graphics.  `screen` keeps ctrl-A for
 itself: type ctrl-A then `a` to send CTRL+A to the C128.
 
 `ctrl-]` then one character is a command for the dongle:
@@ -213,6 +227,65 @@ make c128 ARGS='cmd "press shift+home" status'
 
 It waits for each line's `ok` before sending the next, so a listing of any length goes in
 without filling the dongle's buffer, and it leaves the dongle in raw mode for `make monitor`.
+
+### Wi-Fi and the web page
+
+The dongle joins your network and serves a page for typing without a terminal.  Set the
+network once from the protocol (the password goes to the dongle only; it keeps it in its own
+flash):
+
+```
+make c128 ARGS='cmd "wifi MyNetwork mypassword"'      # quote a name with spaces: "\"My Net\""
+make c128 ARGS='cmd wifi'                              # ok 192.168.1.20 MyNetwork
+```
+
+Then open `http://c128-dongle.local/` (or the address).  The page pastes a listing (tokens
+work, and a box for listings written in capitals), has buttons for RETURN, RUN/STOP, RUN/STOP
++ RESTORE, CLR, the cursor and F keys, the three locks, the typing speed, and a line for any
+protocol command.  Behind it, `POST /api/cmd` takes protocol lines in its body and streams back
+one `ok`/`err` line per command as each finishes; `GET /api/status` is the status line, now with
+`wifi=`.  `wifi off` forgets the network.
+
+Everything but the page itself wants the dongle's **token**, made on its first boot: `make c128
+ARGS='cmd token'` shows it (`ctrl-] d` too), and `token new` replaces it.  Open
+`http://c128-dongle.local/#<token>` once and the browser keeps it; otherwise the page asks.
+
+### MCP: an AI types on the C128
+
+`POST /mcp` speaks MCP (JSON-RPC over HTTP, one JSON response per request), so an AI client
+talks to the dongle with no computer program in between.  For Claude Code:
+
+```
+claude mcp add --transport http c128 http://c128-dongle.local/mcp --header "Authorization: Bearer <token>"
+```
+
+| Tool | Does |
+|---|---|
+| `type_text` | types text; `\n` is RETURN, tokens work, `capitals` for a listing in upper case |
+| `press_keys`, `hold_keys`, `release_keys` | keys by name, joined with `+` (`shift+home`, `all`) |
+| `set_lock` | SHIFT LOCK, CAPS LOCK, 40/80 on or off |
+| `restore`, `runstop_restore` | RESTORE; RUN/STOP + RESTORE |
+| `status`, `list_keys` | the dongle's state; every key name |
+
+With an Ultimate-II+ (or II+L, or an Ultimate 64) in the expansion port, a second server lets the AI
+load programs and see the 40-column screen, so it can check its own typing.
+`firmware/tools/ultimate_mcp.py` speaks to the Ultimate's REST API (firmware 3.11+; tested on a
+II+L with 3.15a, in 128 mode) and needs only Python's standard library:
+
+```
+claude mcp add ultimate --env ULTIMATE_HOST=10.0.0.23 --env 'ULTIMATE_PASSWORD=...' \
+    -- python3 /path/to/firmware/tools/ultimate_mcp.py
+```
+
+Its tools: `read_screen` (the VIC-II screen as text, found through $D018 and $DD00, decoded
+for the character set in use), `menu_screen` and `menu_button` (the Ultimate's menu),
+`run_prg`, `mount_disk`, `drives`, `reset`, `read_memory`, `write_memory` and `info`.  The
+80-column VDC screen sits in the VDC's own RAM, which a cartridge can't reach.  Single-quote the
+password in zsh if it has a `!` in it.
+
+Each call returns when the C128 has finished typing, at about 14 keys a second, so a long
+listing is a long call: split it if the client times out.  The AI cannot see the screen; the
+server's instructions tell it to ask you.
 
 The character map is tested on the host: `make test` runs `test/test_typist.c`, which checks it
 against the C128's matrix, and `test/test_proto.c` for the protocol's parsing and key names.

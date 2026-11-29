@@ -1,0 +1,3 @@
+# components from the ESP component registry, fetched into managed_components/ at build time
+dependencies:
+  espressif/mdns: "^1.4.0"

@@ -7,7 +7,7 @@
 #   make build-wokwi  compile the simulator variant into build-wokwi/ (see wokwi/README.md)
 #   make sim          run the simulator build headless in wokwi-cli, console on this terminal
 #   make sim-test     run wokwi/smoke.scenario.yaml against the simulator build (CI-style pass/fail)
-#   make test         host tests: the LED engine (both boards), the dongle's typist and protocol, with the container's gcc
+#   make test         host tests: the LED engine (both boards), the dongle's typist, protocol and MCP, with the container's gcc
 #   make menuconfig   ESP-IDF configuration UI
 #   make flash        write bootloader + partitions + app over the devkit's USB port (BUILD=build-dongle for the dongle)
 #   make monitor      serial console at 115200 (quit: ctrl-a then k)
@@ -18,7 +18,7 @@ COMPOSE := docker compose -f ../docker-compose.yml
 BUILD   ?= build
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*))
 VENV    := .venv
-ESPTOOL := $(VENV)/bin/esptool.py
+ESPTOOL := $(VENV)/bin/esptool
 # wokwi-cli binary from https://github.com/wokwi/wokwi-cli/releases; needs WOKWI_CLI_TOKEN
 # (wokwi.com/dashboard/ci) in the environment
 WOKWI   ?= $(firstword $(wildcard $(HOME)/.wokwi/bin/wokwi-cli) wokwi-cli)
@@ -45,13 +45,16 @@ sim-test: build-wokwi
 # The LED engine's frame maths has no ESP-IDF calls, so it is tested on the host.
 TEST_CC := gcc -std=c11 -O1 -Wall -Wextra -Werror -Imain -o /tmp/led_test test/test_led_engine.c main/led_engine.c -lm
 TYPIST_CC := gcc -std=c11 -O1 -Wall -Wextra -Werror -Imain -o /tmp/typist_test test/test_typist.c main/typist.c
+CJSON := /opt/esp/idf/components/json/cJSON
+MCP_CC := gcc -std=c11 -D_DEFAULT_SOURCE -O1 -Wall -Wextra -Werror -Imain -I$(CJSON) -o /tmp/mcp_test test/test_mcp.c main/mcp.c $(CJSON)/cJSON.c -lm
 PROTO_CC := gcc -std=c11 -D_DEFAULT_SOURCE -O1 -Wall -Wextra -Werror -Imain -o /tmp/proto_test test/test_proto.c main/proto.c main/typist.c
 test:
 	$(COMPOSE) run --rm --entrypoint sh idf -c '\
 		$(TEST_CC) -DBOARD_REV3=1 -DBOARD_NAME=\"rev3\" && /tmp/led_test && \
 		$(TEST_CC) -DBOARD_NAME=\"bench\" && /tmp/led_test && \
 		$(TYPIST_CC) && /tmp/typist_test && \
-		$(PROTO_CC) && /tmp/proto_test'
+		$(PROTO_CC) && /tmp/proto_test && \
+		$(MCP_CC) && /tmp/mcp_test'
 
 menuconfig:
 	$(COMPOSE) run --rm idf idf.py menuconfig
@@ -65,7 +68,7 @@ $(ESPTOOL):
 
 flash: $(ESPTOOL)
 	@test -n "$(PORT)" || (echo "no /dev/cu.usbmodem* found; plug the devkit's USB port (not UART) in, or pass PORT=" && exit 1)
-	$(ESPTOOL) --chip esp32s3 --port $(PORT) --baud 921600 write_flash \
+	$(ESPTOOL) --chip esp32s3 --port $(PORT) --baud 921600 write-flash \
 	    0x0 $(BUILD)/bootloader/bootloader.bin \
 	    0x8000 $(BUILD)/partition_table/partition-table.bin \
 	    0x10000 $(BUILD)/c128kb.bin

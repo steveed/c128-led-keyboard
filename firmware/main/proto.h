@@ -17,14 +17,21 @@
 //   restore                       RESTORE for 100 ms;  runstop-restore  RUN/STOP + RESTORE
 //   case normal|swap              the type command's case mapping (ctrl-] u in raw mode)
 //   speed <hold_ms> <gap_ms>      typing speed (20-500, 10-500)
-//   status                        ok shift=0 caps=0 4080=0 case=normal hold=40 gap=30 held=0
+//   status                        ok shift=0 caps=0 4080=0 case=normal hold=40 gap=30 held=0 wifi=off
 //   keys                          ok and every key name
-//   raw                           back to raw mode
+//   wifi                          ok and the network state: off, connecting, or the address
+//   wifi <ssid> <password>        join a network and save it (quote a name with spaces:
+//                                 wifi "my net" secret); wifi off forgets it
+//   token                         ok and the access token for the web page, /api and /mcp
+//   token new                     make a new one (everything using the old one stops working)
+//   raw                           back to raw mode (USB console only)
 //
 // Key names are keymap.h's legends, matched ignoring case, spaces and - / _ (so "clrhome",
 // "Clr/Home" and "CLR-HOME" are the same key), plus aliases: shift (right SHIFT), lshift,
-// rshift, ctrl, cbm / commodore (C=), home, clr, del, inst, up, down, left, right, runstop,
-// enter, space, pound, plus (the + key).
+// rshift, ctrl, cbm / commodore (C=), home, clr, del, inst, runstop, enter, space, pound, plus
+// (the + key), and down, right, up, left as the C64's two cursor keys (up and left add right
+// SHIFT), which work in C64 mode and cartridge menus too; crsr-up and the like are the
+// C128's own arrow keys, which only 128 mode sees.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -32,7 +39,7 @@
 
 typedef enum {
     P_EMPTY, P_ERR, P_PING, P_TYPE, P_PRESS, P_HOLD, P_RELEASE, P_RELEASE_ALL, P_LOCK,
-    P_RESTORE, P_RUNSTOP_RESTORE, P_CASE, P_SPEED, P_STATUS, P_KEYS, P_RAW,
+    P_RESTORE, P_RUNSTOP_RESTORE, P_CASE, P_SPEED, P_STATUS, P_KEYS, P_RAW, P_WIFI, P_TOKEN,
 } proto_cmd_t;
 
 #define PROTO_MAX_KEYS 8
@@ -48,8 +55,9 @@ typedef struct {
     char *text;                               // P_TYPE: unescaped, in the line's own buffer
     size_t len;
     int lock;                                 // P_LOCK: PROTO_LOCK_*
-    bool on;                                  // P_LOCK; P_CASE: true = swap
+    bool on;                                  // P_LOCK; P_CASE: true = swap; P_TOKEN: true = new
     int hold_ms, gap_ms;                      // P_SPEED
+    char *ssid, *pass;                        // P_WIFI: both NULL to show, ssid "" to forget
 } proto_t;
 
 // Parse one line (without its newline).  The line is modified: P_TYPE's text points into it.

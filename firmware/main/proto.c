@@ -24,7 +24,7 @@ static const struct { const char *alias, *key; } ALIASES[] = {
     {"shift", "R-Shift"}, {"rshift", "R-Shift"}, {"lshift", "L-Shift"}, {"ctrl", "Ctrl"},
     {"control", "Ctrl"}, {"cbm", "C="}, {"commodore", "C="}, {"home", "Clr/Home"},
     {"clr", "Clr/Home"}, {"del", "Inst/Del"}, {"inst", "Inst/Del"}, {"delete", "Inst/Del"},
-    {"up", "Crsr-Up"}, {"down", "Crsr-Down"}, {"left", "Crsr-Left"}, {"right", "Crsr-Right"},
+    {"down", "Crsr Vert"}, {"right", "Crsr Horiz"},
     {"runstop", "Run/Stop"}, {"stop", "Run/Stop"}, {"enter", "Return"}, {"pound", "£"},
     {"plus", "+"}, {"escape", "Esc"},
 };
@@ -90,6 +90,18 @@ static bool unescape(char *s, size_t *len)
     return true;
 }
 
+// up and left are SHIFT with the C64's cursor keys (see main/typist.c's arrows), so they are
+// two keys: right SHIFT, then the key
+static const struct { const char *alias, *key; } SHIFTED[] = {{"up", "Crsr Vert"}, {"left", "Crsr Horiz"}};
+
+static bool add_key(proto_t *p, const char *name)
+{
+    if (p->nkeys == PROTO_MAX_KEYS) { p->err = "too many keys"; return false; }
+    if (!proto_key(name, &p->row[p->nkeys], &p->col[p->nkeys])) { p->err = "no such key"; return false; }
+    p->nkeys++;
+    return true;
+}
+
 static bool keys(char *list, proto_t *p)
 {
     p->nkeys = 0;
@@ -98,15 +110,41 @@ static bool keys(char *list, proto_t *p)
         while (*k == ' ') k++;
         char *e = k + strlen(k);
         while (e > k && e[-1] == ' ') *--e = 0;
-        if (p->nkeys == PROTO_MAX_KEYS) { p->err = "too many keys"; return false; }
-        if (!proto_key(k, &p->row[p->nkeys], &p->col[p->nkeys])) { p->err = "no such key"; return false; }
-        p->nkeys++;
+        char f[24];
+        fold(k, f, sizeof f);
+        const char *shifted = NULL;
+        for (unsigned i = 0; i < sizeof SHIFTED / sizeof SHIFTED[0]; i++)
+            if (strcmp(f, SHIFTED[i].alias) == 0) shifted = SHIFTED[i].key;
+        if (shifted) {
+            if (!add_key(p, "R-Shift") || !add_key(p, shifted)) return false;
+        } else if (!add_key(p, k)) {
+            return false;
+        }
     }
     if (!p->nkeys) { p->err = "no key given"; return false; }
     return true;
 }
 
 static int word_is(const char *a, const char *b) { return strcmp(a, b) == 0; }
+
+// the next word of *s, or a "quoted string"; NULL at the end or on an unclosed quote
+static char *next_word(char **s)
+{
+    char *p = *s;
+    while (*p == ' ') p++;
+    if (!*p) return NULL;
+    char *w = p;
+    if (*p == '"') {
+        w = ++p;
+        while (*p && *p != '"') p++;
+        if (!*p) return NULL;
+    } else {
+        while (*p && *p != ' ') p++;
+    }
+    if (*p) *p++ = 0;
+    *s = p;
+    return w;
+}
 
 void proto_parse(char *line, proto_t *p)
 {
@@ -157,6 +195,26 @@ void proto_parse(char *line, proto_t *p)
         if (strcasecmp(arg, "swap") == 0) p->on = true;
         else if (strcasecmp(arg, "normal") != 0) { p->err = "usage: case normal|swap"; return; }
         p->cmd = P_CASE;
+    } else if (word_is(line, "token")) {
+        while (*arg == ' ') arg++;
+        if (strcasecmp(arg, "new") == 0) p->on = true;
+        else if (*arg) { p->err = "usage: token, or token new"; return; }
+        p->cmd = P_TOKEN;
+    } else if (word_is(line, "wifi")) {
+        int quotes = 0;
+        for (const char *c = arg; *c; c++) quotes += *c == '"';
+        if (quotes % 2) { p->err = "unclosed quote"; return; }
+        p->cmd = P_WIFI;
+        char *ssid = next_word(&arg), *pass = ssid ? next_word(&arg) : NULL;
+        if (!ssid) return;                      // show
+        if (strcasecmp(ssid, "off") == 0 && !pass) { p->ssid = ""; return; }
+        if (!pass || next_word(&arg) || !*ssid || strlen(ssid) > 32 || strlen(pass) < 8 || strlen(pass) > 63) {
+            p->cmd = P_ERR;
+            p->err = "usage: wifi <ssid> <password> (8-63 characters), wifi off, or wifi";
+            return;
+        }
+        p->ssid = ssid;
+        p->pass = pass;
     } else if (word_is(line, "speed")) {
         char *end;
         long h = strtol(arg, &end, 10), g = strtol(end, &end, 10);

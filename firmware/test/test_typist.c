@@ -38,7 +38,7 @@ static void test_known_positions(void)
         {"[", 5, 5, TY_MOD_SHIFT}, {"]", 2, 6, TY_MOD_SHIFT}, {"*", 1, 6, 0}, {"@", 6, 5, 0},
         {"\\", 0, 6, 0}, {"^", 6, 6, 0}, {"_", 1, 7, 0}, {"\x03", 7, 7, 0},
         {"\t", 3, 8, 0}, {"\x01", 2, 1, TY_MOD_CTRL},
-        {"\x1b[A", 3, 10, 0}, {"\x1b[B", 4, 10, 0}, {"\x1b[D", 5, 10, 0}, {"\x1b[C", 6, 10, 0},
+        {"\x1b[A", 7, 0, TY_MOD_SHIFT}, {"\x1b[B", 7, 0, 0}, {"\x1b[D", 2, 0, TY_MOD_SHIFT}, {"\x1b[C", 2, 0, 0},
         {"\x1bOP", 4, 0, 0}, {"\x1bOQ", 4, 0, TY_MOD_SHIFT}, {"\x1b[18~", 3, 0, 0},
         {"\x1b[19~", 3, 0, TY_MOD_SHIFT}, {"\x1b[H", 3, 6, 0}, {"\x1b[2~", 0, 0, TY_MOD_SHIFT},
         {"\x1b", 0, 9, 0}, {"\xc2\xa3", 0, 6, 0}, {"\xcf\x80", 6, 6, TY_MOD_SHIFT},
@@ -56,7 +56,8 @@ static void test_printable_ascii(void)
     for (int c = 0x20; c < 0x7F; c++) {
         char s[2] = {(char)c, 0};
         int n = feed(s, 1);
-        bool none = strchr("{|}~`", c) != NULL;     // no C128 key for these
+        if (c == '{') continue;                       // starts a {token}: test_tokens
+        bool none = strchr("|}~`", c) != NULL;      // no C128 key for these
         CHECK(n == 1, "'%c': %d events", c, n);
         if (none)
             CHECK(ev[0].kind == TY_UNMAPPED && ev[0].byte == c, "'%c' should be unmapped", c);
@@ -96,6 +97,63 @@ static void test_swap_case(void)
           "swap_case: symbols keep their SHIFT (%d events)", n);
 }
 
+static void test_tokens(void)
+{
+    static const struct { const char *s; int row, col, mods, count; } T[] = {
+        {"{CLR}", 3, 6, TY_MOD_SHIFT, 1}, {"{clr}", 3, 6, TY_MOD_SHIFT, 1}, {"{HOME}", 3, 6, 0, 1},
+        {"{DOWN}", 7, 0, 0, 1}, {"{3 DOWN}", 7, 0, 0, 3}, {"{3DOWN}", 7, 0, 0, 3},
+        {"{UP}", 7, 0, TY_MOD_SHIFT, 1}, {"{LEFT}", 2, 0, TY_MOD_SHIFT, 1}, {"{RGHT}", 2, 0, 0, 1},
+        {"{INST}", 0, 0, TY_MOD_SHIFT, 1}, {"{DEL}", 0, 0, 0, 1},
+        {"{RVS ON}", 0, 4, TY_MOD_CTRL, 1}, {"{RVS}", 0, 4, TY_MOD_CTRL, 1}, {"{RVSON}", 0, 4, TY_MOD_CTRL, 1},
+        {"{RVS OFF}", 3, 4, TY_MOD_CTRL, 1}, {"{OFF}", 3, 4, TY_MOD_CTRL, 1},
+        {"{BLK}", 0, 7, TY_MOD_CTRL, 1}, {"{WHT}", 3, 7, TY_MOD_CTRL, 1}, {"{RED}", 0, 1, TY_MOD_CTRL, 1},
+        {"{CYN}", 3, 1, TY_MOD_CTRL, 1}, {"{PUR}", 0, 2, TY_MOD_CTRL, 1}, {"{GRN}", 3, 2, TY_MOD_CTRL, 1},
+        {"{BLU}", 0, 3, TY_MOD_CTRL, 1}, {"{YEL}", 3, 3, TY_MOD_CTRL, 1},
+        {"{ORNG}", 0, 7, TY_MOD_CBM, 1}, {"{BRN}", 3, 7, TY_MOD_CBM, 1}, {"{LRED}", 0, 1, TY_MOD_CBM, 1},
+        {"{GRY1}", 3, 1, TY_MOD_CBM, 1}, {"{GRY2}", 0, 2, TY_MOD_CBM, 1}, {"{LGRN}", 3, 2, TY_MOD_CBM, 1},
+        {"{LBLU}", 0, 3, TY_MOD_CBM, 1}, {"{GRY3}", 3, 3, TY_MOD_CBM, 1}, {"{light blue}", 0, 3, TY_MOD_CBM, 1},
+        {"{SPACE}", 4, 7, 0, 1}, {"{5 SPACES}", 4, 7, 0, 5}, {"{PI}", 6, 6, TY_MOD_SHIFT, 1},
+        {"{POUND}", 0, 6, 0, 1}, {"{ESC}", 0, 9, 0, 1},
+        {"{CBM-A}", 2, 1, TY_MOD_CBM, 1}, {"{cbm a}", 2, 1, TY_MOD_CBM, 1}, {"{C=A}", 2, 1, TY_MOD_CBM, 1},
+        {"{SHIFT-A}", 2, 1, TY_MOD_SHIFT, 1}, {"{SHIFT-*}", 1, 6, TY_MOD_SHIFT, 1},
+        {"{SHIFT--}", 3, 5, TY_MOD_SHIFT, 1}, {"{SHIFT-+}", 0, 5, TY_MOD_SHIFT, 1},
+        {"{CBM-\xc2\xa3}", 0, 6, TY_MOD_CBM, 1}, {"{SHIFT-SPACE}", 4, 7, TY_MOD_SHIFT, 1},
+        {"{CBM-@}", 6, 5, TY_MOD_CBM, 1}, {"{3 CBM-I}", 1, 4, TY_MOD_CBM, 3}, {"{SHIFT-^}", 6, 6, TY_MOD_SHIFT, 1},
+    };
+    for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++) {
+        int n = feed(T[i].s, strlen(T[i].s));
+        CHECK(n == 1 && is_stroke(&ev[0], T[i].row, T[i].col, T[i].mods) && ev[0].count == T[i].count,
+              "%s: %d events, kind %d at (%d,%d) mods %d count %d; want (%d,%d) mods %d count %d", T[i].s, n,
+              ev[0].kind, ev[0].row, ev[0].col, ev[0].mods, ev[0].count, T[i].row, T[i].col, T[i].mods, T[i].count);
+    }
+    // in a line: the token between letters, nothing lost either side
+    int n = FEED("a{RED}b");
+    CHECK(n == 3 && is_stroke(&ev[0], 2, 1, 0) && is_stroke(&ev[1], 0, 1, TY_MOD_CTRL) && is_stroke(&ev[2], 4, 3, 0),
+          "a{RED}b: %d events", n);
+    // swap_case doesn't touch a graphics token
+    typist_init(&t);
+    t.swap_case = true;
+    n = 0;
+    for (const char *s = "{SHIFT-A}"; *s; s++) n += typist_feed(&t, (uint8_t)*s, ev + n);
+    CHECK(n == 1 && ev[0].mods == TY_MOD_SHIFT, "{SHIFT-A} with swap_case: mods %d", ev[0].mods);
+    // unknown, cut off and overlong tokens report '{' and type what follows
+    n = FEED("{F1}x");
+    CHECK(n == 2 && ev[0].kind == TY_UNMAPPED && ev[0].byte == '{' && is_stroke(&ev[1], 7, 2, 0), "{F1}x: %d", n);
+    n = FEED("{RED\r");
+    CHECK(n == 2 && ev[0].kind == TY_UNMAPPED && ev[0].byte == '{' && is_stroke(&ev[1], 1, 0, 0), "{RED<cr>: %d", n);
+    n = FEED("{abcdefghijklmnopqrstuvwxyz}");
+    CHECK(n >= 1 && ev[0].kind == TY_UNMAPPED && ev[0].byte == '{', "overlong token: %d", n);
+    n = FEED("{{RED}");
+    CHECK(n == 2 && ev[0].kind == TY_UNMAPPED && is_stroke(&ev[1], 0, 1, TY_MOD_CTRL), "{{RED}: %d", n);
+    // an open token survives the idle that ends a lone ESC (typing it by hand)
+    typist_init(&t);
+    n = typist_feed(&t, '{', ev) + typist_feed(&t, 'r', ev) + typist_idle(&t, ev);
+    n += typist_feed(&t, 'e', ev + n);
+    n += typist_feed(&t, 'd', ev + n);
+    n += typist_feed(&t, '}', ev + n);
+    CHECK(n == 1 && is_stroke(&ev[0], 0, 1, TY_MOD_CTRL), "slow {red}: %d events", n);
+}
+
 static void test_returns(void)
 {
     CHECK(FEED("\r\n") == 1, "\\r\\n should be one Return");
@@ -109,7 +167,7 @@ static void test_escapes(void)
     int n = FEED("\x1bx");                          // ESC then a letter: the ESC key, then X
     CHECK(n == 2 && is_stroke(&ev[0], 0, 9, 0) && is_stroke(&ev[1], 7, 2, 0), "ESC x: %d events", n);
     n = FEED("\x1b\x1b[A");                         // ESC, then up arrow
-    CHECK(n == 2 && is_stroke(&ev[0], 0, 9, 0) && is_stroke(&ev[1], 3, 10, 0), "ESC ESC [A: %d events", n);
+    CHECK(n == 2 && is_stroke(&ev[0], 0, 9, 0) && is_stroke(&ev[1], 7, 0, TY_MOD_SHIFT), "ESC ESC [A: %d events", n);
     n = FEED("\x1b[99~a");                          // unknown sequence, then a
     CHECK(n == 2 && ev[0].kind == TY_UNMAPPED && is_stroke(&ev[1], 2, 1, 0), "ESC [99~ a: %d events", n);
     n = FEED("\x1b[");                              // never finished
@@ -150,6 +208,7 @@ int main(void)
     test_printable_ascii();
     test_letters_share_keys();
     test_swap_case();
+    test_tokens();
     test_returns();
     test_escapes();
     test_utf8();
