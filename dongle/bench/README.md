@@ -236,9 +236,9 @@ Results on 2026-11-28:
 | 3 power-up | pass | boots to READY, CH446Q stays cold |
 | 4 typing, test line | pass |  |
 | 5 SHIFT | pass | mixed case after `print chr$(14)` |
-| 6 CTRL, C= | | |
-| 7 cursor, F keys (K0-K2) | | |
-| 8 RUN/STOP | | |
+| 6 CTRL, C= | pass | |
+| 7 cursor, F keys (K0-K2) | pass | |
+| 8 RUN/STOP | pass | |
 | 9 paste, hold/gap that works | pass | default 40/30 ms; a 15-line listing in one paste (needs the 16 KB receive buffer) |
 | 10 ROW7 low level | | |
 | 11 CAPS LOCK | pass |  |
