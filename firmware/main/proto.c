@@ -24,7 +24,7 @@ static const struct { const char *alias, *key; } ALIASES[] = {
     {"shift", "R-Shift"}, {"rshift", "R-Shift"}, {"lshift", "L-Shift"}, {"ctrl", "Ctrl"},
     {"control", "Ctrl"}, {"cbm", "C="}, {"commodore", "C="}, {"home", "Clr/Home"},
     {"clr", "Clr/Home"}, {"del", "Inst/Del"}, {"inst", "Inst/Del"}, {"delete", "Inst/Del"},
-    {"up", "Crsr-Up"}, {"down", "Crsr-Down"}, {"left", "Crsr-Left"}, {"right", "Crsr-Right"},
+    {"down", "Crsr Vert"}, {"right", "Crsr Horiz"},
     {"runstop", "Run/Stop"}, {"stop", "Run/Stop"}, {"enter", "Return"}, {"pound", "£"},
     {"plus", "+"}, {"escape", "Esc"},
 };
@@ -90,6 +90,18 @@ static bool unescape(char *s, size_t *len)
     return true;
 }
 
+// up and left are SHIFT with the C64's cursor keys (see main/typist.c's arrows), so they are
+// two keys: right SHIFT, then the key
+static const struct { const char *alias, *key; } SHIFTED[] = {{"up", "Crsr Vert"}, {"left", "Crsr Horiz"}};
+
+static bool add_key(proto_t *p, const char *name)
+{
+    if (p->nkeys == PROTO_MAX_KEYS) { p->err = "too many keys"; return false; }
+    if (!proto_key(name, &p->row[p->nkeys], &p->col[p->nkeys])) { p->err = "no such key"; return false; }
+    p->nkeys++;
+    return true;
+}
+
 static bool keys(char *list, proto_t *p)
 {
     p->nkeys = 0;
@@ -98,9 +110,16 @@ static bool keys(char *list, proto_t *p)
         while (*k == ' ') k++;
         char *e = k + strlen(k);
         while (e > k && e[-1] == ' ') *--e = 0;
-        if (p->nkeys == PROTO_MAX_KEYS) { p->err = "too many keys"; return false; }
-        if (!proto_key(k, &p->row[p->nkeys], &p->col[p->nkeys])) { p->err = "no such key"; return false; }
-        p->nkeys++;
+        char f[24];
+        fold(k, f, sizeof f);
+        const char *shifted = NULL;
+        for (unsigned i = 0; i < sizeof SHIFTED / sizeof SHIFTED[0]; i++)
+            if (strcmp(f, SHIFTED[i].alias) == 0) shifted = SHIFTED[i].key;
+        if (shifted) {
+            if (!add_key(p, "R-Shift") || !add_key(p, shifted)) return false;
+        } else if (!add_key(p, k)) {
+            return false;
+        }
     }
     if (!p->nkeys) { p->err = "no key given"; return false; }
     return true;
