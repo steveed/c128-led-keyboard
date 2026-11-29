@@ -162,8 +162,19 @@ on the C128.  Lower-case letters type the key alone and upper case types SHIFT w
 the C128 in its lower/upper case mode.  BASIC keywords need the unshifted keys, so type or
 paste them in lower case, or turn on `ctrl-] u` for a listing written in capitals.  Symbols go to the key that carries them; `\` is £, `^`
 the up arrow, `_` the left arrow.  Return, backspace (INST/DEL), Tab, the arrow keys, Home,
-F1-F8 and Esc work; ctrl-C is RUN/STOP; other ctrl-letters are CTRL+letter.  `{ } | ~` and
-the backquote have no C128 key and are reported on the console.  `screen` keeps ctrl-A for
+F1-F8 and Esc work; ctrl-C is RUN/STOP; other ctrl-letters are CTRL+letter.  `} | ~` and
+the backquote have no C128 key and are reported on the console.
+
+Listing tokens in braces type the key that makes the character, so a listing printed for
+magazines or by petcat pastes as it is: `{CLR}` `{HOME}` `{UP}` `{DOWN}` `{LEFT}` `{RIGHT}`
+`{INST}` `{DEL}`, `{RVS ON}` `{RVS OFF}`, the colors `{BLK}` `{WHT}` `{RED}` `{CYN}` `{PUR}`
+`{GRN}` `{BLU}` `{YEL}` (CTRL+1-8) and `{ORNG}` `{BRN}` `{LRED}` `{GRY1}` `{GRY2}` `{LGRN}`
+`{LBLU}` `{GRY3}` (C=+1-8), `{SPACE}` `{PI}` `{POUND}` `{ESC}`, and graphics as `{CBM-A}` or
+`{SHIFT-*}`.  A count repeats it: `{3 DOWN}`, `{8 SHIFT-*}`.  Case and spaces inside the braces
+don't matter.  `{F1}` and the other function keys aren't tokens: the C128's F keys type their
+KEY strings, not the codes a C64 listing means.  An unknown token is reported and skipped.
+`make c128 ARGS='file ../dongle/bench/tokens.bas'` types a sample with colors, reverse,
+cursor moves and a box of line graphics.  `screen` keeps ctrl-A for
 itself: type ctrl-A then `a` to send CTRL+A to the C128.
 
 `ctrl-]` then one character is a command for the dongle:

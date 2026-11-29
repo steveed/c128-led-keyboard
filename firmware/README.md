@@ -63,7 +63,7 @@ runs a scripted press of every button and fails if the console does not report e
 | `main/dongle.c` | the breadboard dongle's app instead of `main.c` (`make build-dongle`): types what the USB console sends, commands after ctrl-] |
 | `main/proto.c` | the dongle's line protocol for programs (`ctrl-] p`): one command per line, `ok`/`err` replies; no ESP-IDF calls, tested on the host (`test/test_proto.c`) |
 | `tools/c128.py` | the protocol from the Mac (`make c128 ARGS='file game.bas'`): types a listing line by line, waiting for each `ok` |
-| `main/typist.c` | terminal bytes (letters, symbols, escape sequences, UTF-8 £ and π) to C128 keys and modifiers; no ESP-IDF calls, tested on the host (`test/test_typist.c`) |
+| `main/typist.c` | terminal bytes (letters, symbols, escape sequences, UTF-8 £ and π, listing tokens such as `{CLR}` `{RED}` `{CBM-A}` `{3 DOWN}`) to C128 keys and modifiers; no ESP-IDF calls, tested on the host (`test/test_typist.c`) |
 | `sdkconfig.defaults`, `partitions.csv` | ESP32-S3, 8 MB flash, USB Serial/JTAG console, NVS + app + storage partitions |
 
 ## Console
