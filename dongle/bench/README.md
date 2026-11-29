@@ -241,8 +241,32 @@ work, and a box for listings written in capitals), has buttons for RETURN, RUN/S
 + RESTORE, CLR, the cursor and F keys, the three locks, the typing speed, and a line for any
 protocol command.  Behind it, `POST /api/cmd` takes protocol lines in its body and streams back
 one `ok`/`err` line per command as each finishes; `GET /api/status` is the status line, now with
-`wifi=`.  There is no login yet: anything on your network can type on the C128.  `wifi off`
-forgets the network.
+`wifi=`.  `wifi off` forgets the network.
+
+Everything but the page itself wants the dongle's **token**, made on its first boot: `make c128
+ARGS='cmd token'` shows it (`ctrl-] d` too), and `token new` replaces it.  Open
+`http://c128-dongle.local/#<token>` once and the browser keeps it; otherwise the page asks.
+
+### MCP: an AI types on the C128
+
+`POST /mcp` speaks MCP (JSON-RPC over HTTP, one JSON response per request), so an AI client
+talks to the dongle with no computer program in between.  For Claude Code:
+
+```
+claude mcp add --transport http c128 http://c128-dongle.local/mcp --header "Authorization: Bearer <token>"
+```
+
+| Tool | Does |
+|---|---|
+| `type_text` | types text; `\n` is RETURN, tokens work, `capitals` for a listing in upper case |
+| `press_keys`, `hold_keys`, `release_keys` | keys by name, joined with `+` (`shift+home`, `all`) |
+| `set_lock` | SHIFT LOCK, CAPS LOCK, 40/80 on or off |
+| `restore`, `runstop_restore` | RESTORE; RUN/STOP + RESTORE |
+| `status`, `list_keys` | the dongle's state; every key name |
+
+Each call returns when the C128 has finished typing, at about 14 keys a second, so a long
+listing is a long call: split it if the client times out.  The AI cannot see the screen; the
+server's instructions tell it to ask you.
 
 The character map is tested on the host: `make test` runs `test/test_typist.c`, which checks it
 against the C128's matrix, and `test/test_proto.c` for the protocol's parsing and key names.

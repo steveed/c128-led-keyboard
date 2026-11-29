@@ -54,6 +54,15 @@ label { color: var(--muted); font-size: 14px; display: inline-flex; gap: 6px; al
     <div class="chips" id="chips"><span>connecting…</span></div>
   </header>
 
+  <section id="tokenbox" hidden>
+    <h2>Token</h2>
+    <form class="row" id="tokenform">
+      <input type="text" id="token" autocomplete="off" spellcheck="false" placeholder="32 hex characters">
+      <button type="submit" class="primary">Save</button>
+    </form>
+    <p class="small">The dongle wants its token before it types. Get it on the USB console: <code>make c128 ARGS='cmd token'</code>, or <code>ctrl-] d</code> in <code>make monitor</code>. This browser keeps it. Opening <code>http://c128-dongle.local/#&lt;token&gt;</code> saves it too.</p>
+  </section>
+
   <section>
     <h2>Type a listing</h2>
     <textarea id="text" spellcheck="false" placeholder='10 print "{clr}{wht}hello"&#10;20 goto 10'></textarea>
@@ -112,6 +121,17 @@ label { color: var(--muted); font-size: 14px; display: inline-flex; gap: 6px; al
 </main>
 <script>
 const $ = id => document.getElementById(id);
+
+// the token: from #<token> once, then this browser's storage
+let token = '';
+try { token = localStorage.getItem('c128-token') || ''; } catch (e) {}
+if (/^#[0-9a-f]{32}$/i.test(location.hash)) {
+  token = location.hash.slice(1).toLowerCase();
+  try { localStorage.setItem('c128-token', token); } catch (e) {}
+  history.replaceState(null, '', location.pathname);
+}
+const auth = () => ({Authorization: 'Bearer ' + token});
+const needToken = () => { $('tokenbox').hidden = false; $('token').focus(); };
 const log = (text, cls) => {
   const line = document.createElement('div');
   if (cls) line.className = cls;
@@ -128,7 +148,8 @@ function send(body, onLine) {
   const job = async () => {
     busy(true);
     try {
-      const r = await fetch('/api/cmd', {method: 'POST', body});
+      const r = await fetch('/api/cmd', {method: 'POST', body, headers: auth()});
+      if (r.status === 401) { needToken(); log('err the token is missing or wrong', 'err'); return; }
       const reader = r.body.getReader(), dec = new TextDecoder();
       let rest = '';
       for (;;) {
@@ -188,12 +209,22 @@ $('go').onclick = () => {
 document.querySelectorAll('button[data-cmd]').forEach(b => b.onclick = () => cmd(b.dataset.cmd));
 document.querySelectorAll('button.lock').forEach(b => b.onclick = () =>
   cmd(`lock ${b.dataset.lock} ${b.getAttribute('aria-pressed') === 'true' ? 'off' : 'on'}`));
+$('tokenform').onsubmit = e => {
+  e.preventDefault();
+  token = $('token').value.trim().toLowerCase();
+  try { localStorage.setItem('c128-token', token); } catch (err) {}
+  $('token').value = '';
+  status();
+};
 $('cmdform').onsubmit = e => { e.preventDefault(); const v = $('cmd').value.trim(); if (v) { cmd(v); $('cmd').value = ''; } };
 $('speed').onclick = () => cmd(`speed ${$('hold').value} ${$('gap').value}`);
 
 async function status() {
   try {
-    const s = await (await fetch('/api/status')).text();
+    const r = await fetch('/api/status', {headers: auth()});
+    if (r.status === 401) { needToken(); $('chips').innerHTML = '<span>token needed</span>'; return; }
+    $('tokenbox').hidden = true;
+    const s = await r.text();
     const kv = Object.fromEntries(s.replace(/^ok\s*/, '').split(/\s+/).map(p => p.split('=')));
     document.querySelectorAll('button.lock').forEach(b => b.setAttribute('aria-pressed', kv[b.dataset.lock] === '1'));
     $('chips').innerHTML = '';

@@ -130,6 +130,9 @@ int main(void)
     test_keys();
     test_settings();
     test_wifi();
+    CHECK(parse("token")->cmd == P_TOKEN && !p.on, "token");
+    CHECK(parse("token new")->cmd == P_TOKEN && p.on, "token new");
+    CHECK(parse("token old")->cmd == P_ERR, "token old");
     printf("proto: %s\n", failures ? "FAILED" : "ok");
     return failures ? 1 : 0;
 }

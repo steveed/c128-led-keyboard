@@ -7,6 +7,7 @@
 #include "freertos/task.h"
 #include "ch446q.h"
 #include "locks.h"
+#include "auth.h"
 #include "wifi.h"
 
 // Each key is held across at least two of the KERNAL's 60 Hz scans and released for at least
@@ -247,6 +248,10 @@ proto_cmd_t core_exec(char *line, core_out_fn out, void *ctx)
         break;
     }
     case P_PING: out_line(out, ctx, "ok"); break;
+    case P_TOKEN:
+        if (p.on) auth_regenerate();
+        out_line(out, ctx, "ok %s", auth_token());
+        break;
     case P_WIFI: {
         char net[64];
         if (p.ssid && !*p.ssid) wifi_forget();
