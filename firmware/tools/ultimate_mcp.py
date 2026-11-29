@@ -106,15 +106,29 @@ def screen_char(code, lower):
     return GRAPHICS.get(c, "▒")
 
 
-def decode_screen(codes, lower, reverse_marks=False):
+# the colour tokens the dongle's typist takes, by VIC-II colour number
+COLOR_NAMES = ["BLK", "WHT", "RED", "CYN", "PUR", "GRN", "BLU", "YEL",
+               "ORNG", "BRN", "LRED", "GRY1", "GRY2", "LGRN", "LBLU", "GRY3"]
+
+
+def decode_screen(codes, lower, reverse_marks=False, colors=None):
+    """25 lines of text.  With colors (1000 colour RAM values), a {YEL}-style token goes in front
+    of each visible character whose colour differs from the last one on the line; plain spaces
+    get none, since their colour doesn't show."""
     lines = []
     for row in range(25):
         out = []
+        current = None
         for col in range(40):
             code = codes[row * 40 + col]
             ch = screen_char(code, lower)
             if reverse_marks and code & 0x80:
                 ch = "█" if ch == " " else ch
+            if colors is not None and (ch != " " or code & 0x80):
+                c = colors[row * 40 + col] & 0x0F
+                if c != current:
+                    out.append("{" + COLOR_NAMES[c] + "}")
+                    current = c
             out.append(ch)
         lines.append("".join(out).rstrip())
     while lines and not lines[-1]:
@@ -134,7 +148,17 @@ def text_score(codes):
     return sum(1 for c in codes if (c & 0x7F) <= 63)
 
 
-def read_screen():
+def steady_block(address, length):
+    """A block read until two reads agree (up to three), for colour RAM."""
+    first = read_mem(address, length)
+    second = read_mem(address, length)
+    if first == second:
+        return first
+    third = read_mem(address, length)
+    return bytes(max((a, b, c), key=(a, b, c).count) for a, b, c in zip(first, second, third))
+
+
+def read_screen(colors=False):
     # $D018 says where the screen is, but in 128 mode a DMA read of it can land while the MMU has
     # RAM at $D000 (it does every time while BASIC waits in GETKEY).  So take every place the
     # screen could be (what $D018 says, the C128 screen editor's copy of it at $0A2C, the default
@@ -142,7 +166,8 @@ def read_screen():
     dd00 = steady(0xDD00, 0x97)
     bank = (3 - (dd00 & 3)) * 0x4000
     candidates = {}
-    for reg, vic_bank in ((steady(0xD018, 0x15), bank), (read_mem(0x0A2C, 1)[0], 0), (0x15, 0)):
+    d018_read = steady(0xD018, 0x15)
+    for reg, vic_bank in ((d018_read, bank), (read_mem(0x0A2C, 1)[0], 0), (0x15, 0)):
         base = vic_bank + ((reg >> 4) & 0x0F) * 0x400
         if base not in candidates:
             codes = read_mem(base, 1000)
@@ -152,8 +177,19 @@ def read_screen():
         raise RuntimeError("couldn't read screen memory")
     base, (_, d018, codes) = max(candidates.items(), key=lambda kv: kv[1][0])
     lower = bool(d018 & 0x02)
-    text = decode_screen(codes, lower, reverse_marks=True)
-    return f"40-column screen at ${base:04X}, {'lower' if lower else 'upper'} case set; reversed spaces show as █\n" + text
+    head = f"40-column screen at ${base:04X}, {'lower' if lower else 'upper'} case set; reversed spaces show as █"
+    color_ram = None
+    if colors:
+        # colour RAM and the border/background registers are I/O, at $D800 and $D020: they only
+        # read true when $D018 just did (the screen was found where $D018 said)
+        io_ok = bank + ((d018_read >> 4) & 0x0F) * 0x400 == base
+        if io_ok:
+            color_ram = steady_block(0xD800, 1000)
+            border, background = steady(0xD020, 0) & 0x0F, steady(0xD021, 0) & 0x0F
+            head += f"; border {{{COLOR_NAMES[border]}}}, background {{{COLOR_NAMES[background]}}}"
+        else:
+            head += "; colours can't be read right now (the C128 has RAM banked over I/O; try again)"
+    return head + "\n" + decode_screen(codes, lower, reverse_marks=True, colors=color_ram)
 
 
 # the Ultimate's menu writes ASCII into screen RAM, with codes 1-6 as box corners and edges
@@ -257,7 +293,9 @@ TOOLS = [
     ("info", "The Ultimate's product, firmware and network name.", {}, [], t_info),
     ("read_screen", "Read the 40-column (VIC-II) screen as text: 25 lines of up to 40 characters, "
      "decoded for the character set in use. Reversed spaces show as █. Use it after typing or running "
-     "something to see the result.", {}, [], lambda a: read_screen()),
+     "something to see the result. colors=true marks each change of text colour with the dongle's tokens "
+     "({WHT}, {YEL}, {LRED} ...) and gives the border and background.",
+     {"colors": {"type": "boolean", "default": False}}, [], lambda a: read_screen(bool(a.get("colors")))),
     ("menu_screen", "Read the Ultimate's own menu as text, while the menu is open (read_screen shows it garbled: "
      "the menu writes ASCII). An open context menu shows as a box beside the selected row.", {}, [], lambda a: menu_screen()),
     ("menu_button", "Open or close the Ultimate's menu (the cartridge's menu button).", {}, [], t_menu_button),
@@ -321,6 +359,13 @@ def selftest():
     menu[0:6] = b"Flash "
     menu[40], menu[41], menu[42] = 1, 2, 3
     assert decode_menu(menu) == "Flash\n┌─┐", decode_menu(menu)
+    colors = bytearray([1] * 1000)                    # white, with a yellow A in the middle
+    plain = bytearray([32] * 1000)
+    plain[0], plain[1], plain[2] = 1, 2, 3            # ABC
+    colors[1] = 7
+    plain[40] = 160                                   # a reversed space in red
+    colors[40] = 2
+    assert decode_screen(plain, False, True, colors) == "{WHT}A{YEL}B{WHT}C\n{RED}█", decode_screen(plain, False, True, colors)
     junk = bytes([0x66] * 1000)                       # a bitmap or font, not text
     assert text_score(codes) > text_score(junk)
     assert handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
