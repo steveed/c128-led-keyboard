@@ -278,7 +278,8 @@ claude mcp add ultimate --env ULTIMATE_HOST=10.0.0.23 --env 'ULTIMATE_PASSWORD=.
 ```
 
 Its tools: `read_screen` (the VIC-II screen as text, found through $D018 and $DD00, decoded
-for the character set in use), `menu_screen` and `menu_button` (the Ultimate's menu),
+for the character set in use; `colors=true` marks colour changes with the typist's tokens,
+`{YEL}X{WHT}`, and gives the border and background), `menu_screen` and `menu_button` (the Ultimate's menu),
 `run_prg`, `mount_disk`, `drives`, `reset`, `read_memory`, `write_memory` and `info`.  The
 80-column VDC screen sits in the VDC's own RAM, which a cartridge can't reach.  Single-quote the
 password in zsh if it has a `!` in it.
