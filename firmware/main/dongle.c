@@ -23,6 +23,7 @@
 #include "ch446q.h"
 #include "core.h"
 #include "locks.h"
+#include "wifi.h"
 #include "typist.h"
 
 static const char *TAG = "dongle";
@@ -207,6 +208,7 @@ void app_main(void)
     ch446q_init();          // everything open first
     locks_init();           // then the saved lock state
     core_init();
+    wifi_start();           // joins the saved network, if any; the web page follows
 
     typist_init(&typer);
     bytes = xQueueCreate(QUEUE_LEN, 1);

@@ -108,6 +108,25 @@ static bool keys(char *list, proto_t *p)
 
 static int word_is(const char *a, const char *b) { return strcmp(a, b) == 0; }
 
+// the next word of *s, or a "quoted string"; NULL at the end or on an unclosed quote
+static char *next_word(char **s)
+{
+    char *p = *s;
+    while (*p == ' ') p++;
+    if (!*p) return NULL;
+    char *w = p;
+    if (*p == '"') {
+        w = ++p;
+        while (*p && *p != '"') p++;
+        if (!*p) return NULL;
+    } else {
+        while (*p && *p != ' ') p++;
+    }
+    if (*p) *p++ = 0;
+    *s = p;
+    return w;
+}
+
 void proto_parse(char *line, proto_t *p)
 {
     memset(p, 0, sizeof *p);
@@ -157,6 +176,21 @@ void proto_parse(char *line, proto_t *p)
         if (strcasecmp(arg, "swap") == 0) p->on = true;
         else if (strcasecmp(arg, "normal") != 0) { p->err = "usage: case normal|swap"; return; }
         p->cmd = P_CASE;
+    } else if (word_is(line, "wifi")) {
+        int quotes = 0;
+        for (const char *c = arg; *c; c++) quotes += *c == '"';
+        if (quotes % 2) { p->err = "unclosed quote"; return; }
+        p->cmd = P_WIFI;
+        char *ssid = next_word(&arg), *pass = ssid ? next_word(&arg) : NULL;
+        if (!ssid) return;                      // show
+        if (strcasecmp(ssid, "off") == 0 && !pass) { p->ssid = ""; return; }
+        if (!pass || next_word(&arg) || !*ssid || strlen(ssid) > 32 || strlen(pass) < 8 || strlen(pass) > 63) {
+            p->cmd = P_ERR;
+            p->err = "usage: wifi <ssid> <password> (8-63 characters), wifi off, or wifi";
+            return;
+        }
+        p->ssid = ssid;
+        p->pass = pass;
     } else if (word_is(line, "speed")) {
         char *end;
         long h = strtol(arg, &end, 10), g = strtol(end, &end, 10);

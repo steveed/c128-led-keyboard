@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C128 dongle</title>
+<style>
+/* one column of panels; everything the dongle does is a protocol line POSTed to /api/cmd */
+:root {
+  --bg: #eef0f4; --panel: #ffffff; --fg: #1b1f2a; --muted: #5d6475; --line: #d6dae3;
+  --accent: #3d5bd9; --accent-fg: #ffffff; --on: #2f8f5b; --warn: #b4541a; --err: #c0392b;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --body: -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14161c; --panel: #1d2029; --fg: #e3e6ee; --muted: #9aa1b2; --line: #2e3240;
+          --accent: #7f97ff; --accent-fg: #10131c; --on: #5cc28a; --warn: #f0a060; --err: #ff7a6b; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--body); }
+main { max-width: 760px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+h1 { font-size: 22px; margin: 0; letter-spacing: .01em; }
+h2 { font-size: 13px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; font: 12px var(--mono); color: var(--muted); }
+.chips span { border: 1px solid var(--line); border-radius: 99px; padding: 1px 9px; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 7px; border: 1px solid var(--line);
+         background: var(--panel); color: var(--fg); cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+button.lock[aria-pressed="true"] { background: var(--on); border-color: var(--on); color: var(--accent-fg); }
+button.key { font: 13px var(--mono); }
+textarea, input[type=text], input[type=number] { font: 14px var(--mono); color: var(--fg); background: var(--bg);
+         border: 1px solid var(--line); border-radius: 7px; padding: 8px; }
+textarea { width: 100%; min-height: 170px; resize: vertical; }
+input[type=number] { width: 72px; }
+input[type=text] { flex: 1; min-width: 0; }
+label { color: var(--muted); font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
+.small { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+#log { font: 12.5px/1.5 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 7px;
+       padding: 8px; height: 150px; overflow: auto; margin: 0; white-space: pre-wrap; word-break: break-word; }
+#log .err { color: var(--err); } #log .warn { color: var(--warn); } #log .sent { color: var(--muted); }
+#progress { font: 13px var(--mono); color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>C128 dongle</h1>
+    <div class="chips" id="chips"><span>connecting…</span></div>
+  </header>
+
+  <section>
+    <h2>Type a listing</h2>
+    <textarea id="text" spellcheck="false" placeholder='10 print "{clr}{wht}hello"&#10;20 goto 10'></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="go">Type it</button>
+      <label><input type="checkbox" id="swap"> written in capitals</label>
+      <span id="progress"></span>
+    </div>
+    <p class="small">Each line is typed and followed by Return. Listing tokens such as {CLR}, {RED} and {CBM-A} type the key that makes them. Lower case types plain keys, as BASIC wants; tick <i>written in capitals</i> for a listing in upper case.</p>
+  </section>
+
+  <section>
+    <h2>Keys</h2>
+    <div class="row">
+      <button class="key" data-cmd="press return">RETURN</button>
+      <button class="key" data-cmd="press runstop">RUN/STOP</button>
+      <button class="key" data-cmd="runstop-restore">RUN/STOP + RESTORE</button>
+      <button class="key" data-cmd="restore">RESTORE</button>
+      <button class="key" data-cmd="press shift+home">CLR</button>
+      <button class="key" data-cmd="press home">HOME</button>
+      <button class="key" data-cmd="press up">↑</button>
+      <button class="key" data-cmd="press down">↓</button>
+      <button class="key" data-cmd="press left">←</button>
+      <button class="key" data-cmd="press right">→</button>
+      <button class="key" data-cmd="press f1">F1</button>
+      <button class="key" data-cmd="press f3">F3</button>
+      <button class="key" data-cmd="press f5">F5</button>
+      <button class="key" data-cmd="press f7">F7</button>
+      <button class="key" data-cmd="release all">release all</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Locks</h2>
+    <div class="row">
+      <button class="lock" data-lock="shift" aria-pressed="false">SHIFT LOCK</button>
+      <button class="lock" data-lock="caps" aria-pressed="false">CAPS LOCK</button>
+      <button class="lock" data-lock="4080" aria-pressed="false">40/80</button>
+    </div>
+    <p class="small">Saved on the dongle. 40/80 takes effect when the C128 is reset.</p>
+  </section>
+
+  <section>
+    <h2>Command</h2>
+    <form class="row" id="cmdform">
+      <input type="text" id="cmd" autocomplete="off" spellcheck="false" placeholder="press shift+home · speed 40 30 · keys">
+      <button type="submit">Send</button>
+    </form>
+    <div class="row" style="margin-top:10px">
+      <label>hold <input type="number" id="hold" min="20" max="500"> ms</label>
+      <label>gap <input type="number" id="gap" min="10" max="500"> ms</label>
+      <button id="speed">Set speed</button>
+    </div>
+    <pre id="log" aria-live="polite"></pre>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const log = (text, cls) => {
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = text;
+  $('log').append(line);
+  $('log').scrollTop = $('log').scrollHeight;
+};
+
+// requests go one at a time: the dongle types one thing at a time anyway
+let queue = Promise.resolve();
+const busy = on => document.querySelectorAll('button').forEach(b => b.disabled = on);
+
+function send(body, onLine) {
+  const job = async () => {
+    busy(true);
+    try {
+      const r = await fetch('/api/cmd', {method: 'POST', body});
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      let rest = '';
+      for (;;) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        rest += dec.decode(value, {stream: true});
+        let i;
+        while ((i = rest.indexOf('\n')) >= 0) { onLine(rest.slice(0, i)); rest = rest.slice(i + 1); }
+      }
+      if (rest) onLine(rest);
+    } catch (e) {
+      log('err the dongle did not answer: ' + e.message, 'err');
+    } finally {
+      busy(false);
+      status();
+    }
+  };
+  return queue = queue.then(job, job);
+}
+
+const show = s => log(s, s.startsWith('err') ? 'err' : s.startsWith('warn') ? 'warn' : '');
+const cmd = line => { log('> ' + line, 'sent'); return send(line + '\n', show); };
+
+// text for the type command: backslash, control bytes and non-ASCII escaped (UTF-8 for £ and π)
+function esc(s) {
+  let out = '';
+  for (const ch of s) {
+    const c = ch.codePointAt(0);
+    if (ch === '\\') out += '\\\\';
+    else if (ch === '\t') out += '\\t';
+    else if (c < 0x20 || c === 0x7f) out += '\\x' + c.toString(16).padStart(2, '0');
+    else if (c >= 0x80) for (const b of new TextEncoder().encode(ch)) out += '\\x' + b.toString(16).padStart(2, '0');
+    else out += ch;
+  }
+  return out;
+}
+
+$('go').onclick = () => {
+  const lines = $('text').value.replace(/\s+$/, '').split(/\r?\n/);
+  if (!lines[0]) return;
+  let done = 0;
+  const swap = $('swap').checked;
+  const body = [swap ? 'case swap' : 'case normal', ...lines.map(l => 'type ' + esc(l) + '\\n'), 'case normal'].join('\n') + '\n';
+  $('progress').textContent = `0 / ${lines.length} lines`;
+  log(`> typing ${lines.length} line${lines.length > 1 ? 's' : ''}`, 'sent');
+  let replies = 0;
+  send(body, s => {
+    if (s.startsWith('warn') || s.startsWith('err')) show(s);
+    if (s.startsWith('ok') || s.startsWith('err')) {
+      replies++;
+      done = Math.max(0, Math.min(lines.length, replies - 1));   // the first reply is "case"
+      $('progress').textContent = `${done} / ${lines.length} lines`;
+    }
+  }).then(() => $('progress').textContent = `typed ${done} / ${lines.length} lines`);
+};
+
+document.querySelectorAll('button[data-cmd]').forEach(b => b.onclick = () => cmd(b.dataset.cmd));
+document.querySelectorAll('button.lock').forEach(b => b.onclick = () =>
+  cmd(`lock ${b.dataset.lock} ${b.getAttribute('aria-pressed') === 'true' ? 'off' : 'on'}`));
+$('cmdform').onsubmit = e => { e.preventDefault(); const v = $('cmd').value.trim(); if (v) { cmd(v); $('cmd').value = ''; } };
+$('speed').onclick = () => cmd(`speed ${$('hold').value} ${$('gap').value}`);
+
+async function status() {
+  try {
+    const s = await (await fetch('/api/status')).text();
+    const kv = Object.fromEntries(s.replace(/^ok\s*/, '').split(/\s+/).map(p => p.split('=')));
+    document.querySelectorAll('button.lock').forEach(b => b.setAttribute('aria-pressed', kv[b.dataset.lock] === '1'));
+    $('chips').innerHTML = '';
+    for (const t of [`wifi ${kv.wifi}`, `case ${kv.case}`, `hold ${kv.hold} / gap ${kv.gap} ms`, `${kv.held} held`]) {
+      const c = document.createElement('span'); c.textContent = t; $('chips').append(c);
+    }
+    if (document.activeElement !== $('hold')) $('hold').value = kv.hold;
+    if (document.activeElement !== $('gap')) $('gap').value = kv.gap;
+  } catch (e) {
+    $('chips').innerHTML = '<span>not answering</span>';
+  }
+}
+status();
+</script>
+</body>
+</html>

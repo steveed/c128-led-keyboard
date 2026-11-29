@@ -7,6 +7,7 @@
 #include "freertos/task.h"
 #include "ch446q.h"
 #include "locks.h"
+#include "wifi.h"
 
 // Each key is held across at least two of the KERNAL's 60 Hz scans and released for at least
 // one, so repeated letters ("ll") register twice.  About 14 keys a second at the defaults,
@@ -150,8 +151,12 @@ void core_set_speed(int h, int g)
 void core_status(char *buf, size_t n)
 {
     core_lock();
-    snprintf(buf, n, "shift=%d caps=%d 4080=%d case=%s hold=%d gap=%d held=%d", locks_get(LOCK_SHIFT),
-             locks_get(LOCK_CAPS), locks_get(LOCK_4080), swap_case ? "swap" : "normal", hold_ms, gap_ms, held_n);
+    char net[64];
+    wifi_describe(net, sizeof net);
+    char *sp = strchr(net, ' ');               // the address, "off" or "connecting"
+    if (sp) *sp = 0;
+    snprintf(buf, n, "shift=%d caps=%d 4080=%d case=%s hold=%d gap=%d held=%d wifi=%s", locks_get(LOCK_SHIFT),
+             locks_get(LOCK_CAPS), locks_get(LOCK_4080), swap_case ? "swap" : "normal", hold_ms, gap_ms, held_n, net);
     core_unlock();
 }
 
@@ -242,6 +247,14 @@ proto_cmd_t core_exec(char *line, core_out_fn out, void *ctx)
         break;
     }
     case P_PING: out_line(out, ctx, "ok"); break;
+    case P_WIFI: {
+        char net[64];
+        if (p.ssid && !*p.ssid) wifi_forget();
+        else if (p.ssid) wifi_join(p.ssid, p.pass);
+        wifi_describe(net, sizeof net);
+        out_line(out, ctx, "ok %s", net);
+        break;
+    }
     default: break;
     }
     core_unlock();
