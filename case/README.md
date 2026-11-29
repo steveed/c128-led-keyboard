@@ -25,6 +25,13 @@ a direct fit; this version adds what the LED keyboard needs:
 * **Finger holes for BOOT and RESET.**  Both buttons face down under the board; a paperclip
   through the two 3.2 mm floor holes presses them, so the ESP32 can be put into download mode
   without opening the case.
+* **Badges.**  The Commodore C= logo is engraved into the bezel top at the lower left, under
+  the main block, and "C128 LEDBoard" at the lower right, under the keypad, 0.7 mm deep like
+  the AMIGA lettering on the a1200kb case.  The bezel prints face down, so the engravings are
+  open to the bed; fill them with paint, or change filament after the first 0.7 mm, for
+  contrast.  `badge_text`, `badge_size`, `badge_font` and `logo_d` change them; `badges =
+  false` leaves them out.  The container only has the DejaVu fonts, so the text is DejaVu Sans
+  Bold; a Microgramma-style face such as Michroma would look closer to the C128's own badge.
 * **Softer edges.**  The vertical corners are 12 mm instead of 6, and the bezel's top edge
   and the tray's bottom edge are rounded instead of chamfered.  Both rounds are on the bed
   side of their prints, so they turn into a 45 deg chamfer where a quarter round would

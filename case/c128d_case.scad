@@ -182,6 +182,19 @@ bat_rim_t     = 1.6;
 bat_rim_h     = 4.0;
 bat_rim_gap   = 14;               // a gap in the middle of each side of the rim, for the wires
 
+// Badges engraved into the bezel top, in the strip in front of the keys: the Commodore C= logo
+// at the lower left (its left edge on the main block's opening) and the name at the lower right
+// (right-aligned with the keypad's opening), like the AMIGA lettering on the a1200kb case.  The
+// bezel prints face down, so the engravings are open to the bed and the layer above bridges
+// them; fill them with paint, or use a filament change, for contrast.
+badges        = true;
+badge_depth   = 0.7;
+badge_text    = "C128 LEDBoard";
+badge_font    = "DejaVu Sans:style=Bold";   // only the DejaVu faces are in the openscad container;
+                                            // drop a Microgramma-style .ttf in case/ and use(<...>) it for the C128 look
+badge_size    = 6.0;                        // text size (cap height is about 0.73 of this)
+logo_d        = 14;                         // the C's outer diameter; the flags reach 0.53 of it past the center
+
 $fn = 48;
 
 /* ------------------------------------------------ geometry from plate.step / kicad */
@@ -293,6 +306,11 @@ if (front_hooks) echo(str("hook tab bending strain ~", round(1000 * 1.5 * hook_t
 echo(str("tray halves: ", tray_split_x - out_x0, " / ", out_x1 - tray_split_x,
          "   bezel halves: ", bezel_split_x + skirt_lap - out_x0, " / ", out_x1 - bezel_split_x));
 
+// badges: centered in the strip between the openings and the bezel's rounded front edge
+badge_y  = (out_y0 + edge_r + main_y0 - key_clear) / 2;
+logo_cx  = (group_openings ? groups[4][0] : KX0) - key_clear + logo_d / 2;   // main block opening's left edge
+text_x1  = (group_openings ? groups[5][2] : KX1) + key_clear;                // keypad opening's right edge
+
 // power bay
 bat_y1 = cav_y1 - bat_board_gap;                 // board rear edge
 bat_y0 = bat_y1 - bat_board[1];                  // board front edge
@@ -353,6 +371,32 @@ module above_floor_outside() { floorf() translate([-1000, -1000, -floor_t]) cube
 module post(x, y, d, z1) {
     z0 = zfl(y) - floor_t + 0.6;
     translate([x, y, z0]) cylinder(d = d, h = z1 - z0);
+}
+
+/* ---------------------------------------------------------------- badges */
+
+// cbm_logo2d: the Commodore C= symbol, d across the C, centered on the C.  Built from the
+// logo's construction: a ring (outer radius 1, inner ellipse 0.550 x 0.529 offset 0.021 right)
+// cut off by a vertical line at x = 0.305, and two flags, mirror images of each other, each a
+// quadrilateral with its outer end slanted about 46 deg, reaching x = 1.058, 0.070 apart.
+module cbm_logo2d(d) {
+    r = d / 2;
+    scale(r) {
+        difference() {
+            circle(1, $fn = 96);
+            translate([0.021, 0]) scale([0.550, 0.529]) circle(1, $fn = 96);
+            translate([0.305, -2]) square([3, 4]);
+        }
+        polygon([[0.314, 0.380], [1.058, 0.380], [0.725, 0.035], [0.314, 0.035]]);
+        polygon([[0.314, -0.380], [1.058, -0.380], [0.725, -0.035], [0.314, -0.035]]);
+    }
+}
+
+// badges2d: both badges in place (plate coords)
+module badges2d() {
+    translate([logo_cx, badge_y]) cbm_logo2d(logo_d);
+    translate([text_x1, badge_y])
+        text(badge_text, size = badge_size, font = badge_font, halign = "right", valign = "center");
 }
 
 /* ---------------------------------------------------------------- key opening */
@@ -610,6 +654,8 @@ module bezel_cuts() {
     // hollow under the rear deck (only if raised)
     if (deck_raise > 0) translate([0, 0, z_top - 1]) linear_extrude(deck_under - z_top + 1)
         intersection() { cav2d(skirt_t + 0.2); halfplane_y(y_pocket0); }
+    // the engraved badges
+    if (badges) translate([0, 0, main_top - badge_depth]) linear_extrude(badge_depth + 1) badges2d();
     // shallow pockets over the plate screw heads
     if (head_pocket > 0) for (x = rear_holes_x)
         translate([x, rear_hole_y, deck_under - 1]) cylinder(d = plate_screw_head_d + 1.5, h = 1 + head_pocket);
