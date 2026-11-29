@@ -63,6 +63,8 @@ runs a scripted press of every button and fails if the console does not report e
 | `main/dongle.c` | the breadboard dongle's app instead of `main.c` (`make build-dongle`): the USB console, raw keys and `ctrl-]` commands, and the line protocol's transport |
 | `main/wifi.c` | the dongle's Wi-Fi: joins the network saved with the protocol's `wifi` command, as `c128-dongle.local` (espressif/mdns from the component registry, `main/idf_component.yml`) |
 | `main/web.c`, `main/web/index.html` | the dongle's web page and `POST /api/cmd` (protocol lines in, `ok`/`err` lines streamed back) |
+| `main/mcp.c` | MCP for the dongle (`POST /mcp`): JSON-RPC, nine tools onto the core; no ESP-IDF calls, tested on the host with ESP-IDF's cJSON (`test/test_mcp.c`) |
+| `main/auth.c` | the dongle's token for the web page, `/api` and `/mcp`, made on first boot and kept in NVS |
 | `main/core.c` | the dongle's command core: typing, keys held, locks, RESTORE and the typing settings, behind one lock so the console and (next) the web page and MCP never interleave keys |
 | `main/proto.c` | the dongle's line protocol for programs (`ctrl-] p`): one command per line, `ok`/`err` replies; no ESP-IDF calls, tested on the host (`test/test_proto.c`) |
 | `tools/c128.py` | the protocol from the Mac (`make c128 ARGS='file game.bas'`): types a listing line by line, waiting for each `ok` |
@@ -122,7 +124,7 @@ position.
 flashes fade, hold holds, ripples spread, lock LEDs and the 40/80 strobe, every animated
 pattern moves, and nothing freezes after weeks of uptime.  It also runs the dongle typist's
 tests: every key against the C128's matrix, SHIFT on capitals and symbols, Return, escape
-sequences, UTF-8 and the ctrl-] commands; and the protocol's commands, escapes and key names.
+sequences, UTF-8 and the ctrl-] commands; the protocol's commands, escapes and key names; and MCP's requests and tools.
 
 ## Matrix conventions
 
