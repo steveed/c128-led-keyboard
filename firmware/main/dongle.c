@@ -23,6 +23,7 @@
 #include "ch446q.h"
 #include "core.h"
 #include "locks.h"
+#include "auth.h"
 #include "wifi.h"
 #include "typist.h"
 
@@ -83,7 +84,7 @@ static void command(uint8_t c)
     case 'd': {
         char s[120];
         core_status(s, sizeof s);
-        printf("%s restore=%d\n", s, restore_pressed());
+        printf("%s restore=%d token=%s\n", s, restore_pressed(), auth_token());
         break;
     }
     case 'x': core_release_all(); printf("every key released\n"); break;
@@ -207,6 +208,7 @@ void app_main(void)
     ESP_LOGI(TAG, "breadboard dongle: type here, ctrl-] ? for commands");
     ch446q_init();          // everything open first
     locks_init();           // then the saved lock state
+    auth_init();            // the web page's and MCP's token, made on first boot
     core_init();
     wifi_start();           // joins the saved network, if any; the web page follows
 

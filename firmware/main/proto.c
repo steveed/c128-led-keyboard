@@ -176,6 +176,11 @@ void proto_parse(char *line, proto_t *p)
         if (strcasecmp(arg, "swap") == 0) p->on = true;
         else if (strcasecmp(arg, "normal") != 0) { p->err = "usage: case normal|swap"; return; }
         p->cmd = P_CASE;
+    } else if (word_is(line, "token")) {
+        while (*arg == ' ') arg++;
+        if (strcasecmp(arg, "new") == 0) p->on = true;
+        else if (*arg) { p->err = "usage: token, or token new"; return; }
+        p->cmd = P_TOKEN;
     } else if (word_is(line, "wifi")) {
         int quotes = 0;
         for (const char *c = arg; *c; c++) quotes += *c == '"';

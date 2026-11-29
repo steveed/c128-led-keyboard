@@ -22,6 +22,8 @@
 //   wifi                          ok and the network state: off, connecting, or the address
 //   wifi <ssid> <password>        join a network and save it (quote a name with spaces:
 //                                 wifi "my net" secret); wifi off forgets it
+//   token                         ok and the access token for the web page, /api and /mcp
+//   token new                     make a new one (everything using the old one stops working)
 //   raw                           back to raw mode (USB console only)
 //
 // Key names are keymap.h's legends, matched ignoring case, spaces and - / _ (so "clrhome",
@@ -35,7 +37,7 @@
 
 typedef enum {
     P_EMPTY, P_ERR, P_PING, P_TYPE, P_PRESS, P_HOLD, P_RELEASE, P_RELEASE_ALL, P_LOCK,
-    P_RESTORE, P_RUNSTOP_RESTORE, P_CASE, P_SPEED, P_STATUS, P_KEYS, P_RAW, P_WIFI,
+    P_RESTORE, P_RUNSTOP_RESTORE, P_CASE, P_SPEED, P_STATUS, P_KEYS, P_RAW, P_WIFI, P_TOKEN,
 } proto_cmd_t;
 
 #define PROTO_MAX_KEYS 8
@@ -51,7 +53,7 @@ typedef struct {
     char *text;                               // P_TYPE: unescaped, in the line's own buffer
     size_t len;
     int lock;                                 // P_LOCK: PROTO_LOCK_*
-    bool on;                                  // P_LOCK; P_CASE: true = swap
+    bool on;                                  // P_LOCK; P_CASE: true = swap; P_TOKEN: true = new
     int hold_ms, gap_ms;                      // P_SPEED
     char *ssid, *pass;                        // P_WIFI: both NULL to show, ssid "" to forget
 } proto_t;
