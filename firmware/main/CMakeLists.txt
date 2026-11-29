@@ -1,7 +1,7 @@
 # `idf.py -DDONGLE=1 build`: the breadboard dongle (dongle.c types what the USB console sends)
 # instead of the keyboard; bench rig pins, no scan, no LEDs
 if(DONGLE)
-    set(APP_SRCS "dongle.c" "typist.c" "ch446q.c" "locks.c")
+    set(APP_SRCS "dongle.c" "typist.c" "proto.c" "ch446q.c" "locks.c")
 else()
     set(APP_SRCS "main.c" "matrix.c" "ch446q.c" "locks.c" "leds.c" "led_engine.c" "ws2812.c")
 endif()

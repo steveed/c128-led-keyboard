@@ -1,0 +1,60 @@
+// The dongle's line protocol, for programs (a Mac app, an MCP server) rather than people.
+// No ESP-IDF calls, so it is tested on the host (test/test_proto.c).
+//
+// From raw mode, ctrl-] p switches to it (and says "ok proto 1"); sending ctrl-] p again while
+// in it discards any partial line and says the same, so an app can always start with it.
+// One command per line; every line gets exactly one reply, "ok ..." or "err ...", sent once
+// the command has finished (a type command answers after the last key is released).  Lines
+// starting "warn" or "evt" can come before a reply or between commands; ignore anything else.
+//
+//   ping                          ok
+//   type <text>                   types text with the console's mapping; \n or \r Return,
+//                                 \t Tab, \e Esc, \\ backslash, \xHH any byte
+//   press <key>[+<key>...]        holds every key but the last, taps the last: press shift+home
+//   hold <key>[+<key>...]         closes the keys and leaves them closed
+//   release <key>[+<key>...]      opens them;  release all  opens every key
+//   lock shift|caps|4080 on|off   the saved locks
+//   restore                       RESTORE for 100 ms;  runstop-restore  RUN/STOP + RESTORE
+//   case normal|swap              the type command's case mapping (ctrl-] u in raw mode)
+//   speed <hold_ms> <gap_ms>      typing speed (20-500, 10-500)
+//   status                        ok shift=0 caps=0 4080=0 case=normal hold=40 gap=30 held=0
+//   keys                          ok and every key name
+//   raw                           back to raw mode
+//
+// Key names are keymap.h's legends, matched ignoring case, spaces and - / _ (so "clrhome",
+// "Clr/Home" and "CLR-HOME" are the same key), plus aliases: shift (right SHIFT), lshift,
+// rshift, ctrl, cbm / commodore (C=), home, clr, del, inst, up, down, left, right, runstop,
+// enter, space, pound, plus (the + key).
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef enum {
+    P_EMPTY, P_ERR, P_PING, P_TYPE, P_PRESS, P_HOLD, P_RELEASE, P_RELEASE_ALL, P_LOCK,
+    P_RESTORE, P_RUNSTOP_RESTORE, P_CASE, P_SPEED, P_STATUS, P_KEYS, P_RAW,
+} proto_cmd_t;
+
+#define PROTO_MAX_KEYS 8
+#define PROTO_LOCK_SHIFT 0
+#define PROTO_LOCK_CAPS 1
+#define PROTO_LOCK_4080 2
+
+typedef struct {
+    proto_cmd_t cmd;
+    const char *err;                          // P_ERR: why
+    uint8_t row[PROTO_MAX_KEYS], col[PROTO_MAX_KEYS];
+    int nkeys;                                // P_PRESS, P_HOLD, P_RELEASE
+    char *text;                               // P_TYPE: unescaped, in the line's own buffer
+    size_t len;
+    int lock;                                 // P_LOCK: PROTO_LOCK_*
+    bool on;                                  // P_LOCK; P_CASE: true = swap
+    int hold_ms, gap_ms;                      // P_SPEED
+} proto_t;
+
+// Parse one line (without its newline).  The line is modified: P_TYPE's text points into it.
+void proto_parse(char *line, proto_t *p);
+// A key by name or alias; false if there is none (lock keys are not keys here: use lock).
+bool proto_key(const char *name, uint8_t *row, uint8_t *col);
+// The i-th key name for "keys", NULL past the end.
+const char *proto_key_name(int i);
