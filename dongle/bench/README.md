@@ -240,7 +240,7 @@ Results on 2026-11-28:
 | 7 cursor, F keys (K0-K2) | pass | |
 | 8 RUN/STOP | pass | |
 | 9 paste, hold/gap that works | pass | default 40/30 ms; a 15-line listing in one paste (needs the 16 KB receive buffer) |
-| 10 ROW7 low level | | |
+| 10 ROW7 low level | pass | idles at 5.2 V, dips to 0.0 V (within the scope's ~0.1 V resolution at 2 V/div) while the scan drives COL1 |
 | 11 CAPS LOCK | pass |  |
 | 12 40/80 | pass | saved: boots in 80 columns until toggled back |
 | 13 RESTORE | pass |  |
