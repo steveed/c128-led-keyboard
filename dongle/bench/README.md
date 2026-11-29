@@ -181,9 +181,41 @@ itself: type ctrl-A then `a` to send CTRL+A to the C128.
 | `C` | toggle CAPS LOCK (Q2; saved) |
 | `8` | toggle 40/80 (Q1; saved, applies at the next reset; off at the dongle's first boot) |
 | `R` `r` | press RESTORE for 100 ms (Q3); RUN/STOP + RESTORE |
+| `p` | switch to the line protocol for programs (below) |
+
+### The line protocol, for programs
+
+`ctrl-] p` switches the console to one command per line, each answered with one `ok` or `err`
+line once it has finished, so a program knows when the C128 is done typing.  Sending
+`ctrl-] p` again while in it starts over, so a program can always open with it; `raw` goes back.
+`firmware/main/proto.h` has the full list:
+
+| Command | Does |
+|---|---|
+| `type <text>` | types the text with the console's mapping; `\n` Return, `\t` Tab, `\e` Esc, `\\`, `\xHH` |
+| `press shift+home` | holds every key but the last and taps the last |
+| `hold <keys>` / `release <keys>` / `release all` | keys left down, for chords and games |
+| `lock shift\|caps\|4080 on\|off` | the saved locks |
+| `restore`, `runstop-restore` | RESTORE, RUN/STOP + RESTORE |
+| `case normal\|swap`, `speed <hold> <gap>` | `type`'s case mapping and speed |
+| `status`, `keys`, `ping`, `raw` | state, every key name, a no-op, back to raw mode |
+
+Key names are the legends in `firmware/main/keymap.h`, matched ignoring case, spaces and `- /
+_`, with aliases such as `shift`, `ctrl`, `cbm`, `home`, `del`, `up`, `runstop` and `plus`.
+
+From the Mac, `make c128` runs `firmware/tools/c128.py`, which speaks it:
+
+```
+make c128 ARGS='file game.bas --swap-case'      # a listing written in capitals
+make c128 ARGS='text "print 1+1"'
+make c128 ARGS='cmd "press shift+home" status'
+```
+
+It waits for each line's `ok` before sending the next, so a listing of any length goes in
+without filling the dongle's buffer, and it leaves the dongle in raw mode for `make monitor`.
 
 The character map is tested on the host: `make test` runs `test/test_typist.c`, which checks it
-against the C128's matrix.
+against the C128's matrix, and `test/test_proto.c` for the protocol's parsing and key names.
 
 ## Tests
 
