@@ -65,5 +65,10 @@ void locks_set(lock_t which, bool on)
 
 void locks_toggle(lock_t which) { locks_set(which, !state[which]); }
 
+void locks_reapply(void)
+{
+    for (int i = 0; i < LOCK_COUNT; i++) apply(i);
+}
+
 bool restore_pressed(void) { return gpio_get_level(PIN_RESTORE_SENSE) == 0; }
 void restore_drive(bool press) { gpio_set_level(PIN_RESTORE_GATE, press); }

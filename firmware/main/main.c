@@ -89,7 +89,7 @@ static void console_task(void *arg)
         switch (ch) {
         case '?': printf("? d x S C 8 R r | leds: p o + - > < a ] [ M m N n z l\n"); break;
         case 'd': dump(); break;
-        case 'x': ch446q_reset(); locks_set(LOCK_SHIFT, locks_get(LOCK_SHIFT)); printf("crosspoint cleared\n"); break;
+        case 'x': ch446q_reset(); locks_reapply(); printf("crosspoint cleared\n"); break;
         case 'S': locks_toggle(LOCK_SHIFT); break;
         case 'C': locks_toggle(LOCK_CAPS); break;
         case '8': locks_toggle(LOCK_4080); break;
