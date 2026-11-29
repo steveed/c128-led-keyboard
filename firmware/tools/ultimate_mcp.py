@@ -14,6 +14,7 @@ and looks.  `python3 ultimate_mcp.py --selftest` checks the screen decoding with
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -221,8 +222,14 @@ def t_drives(a):
 
 
 def t_menu_button(a):
+    before = read_mem(0x0400, 40)
     api("PUT", "machine:menu_button")
-    return "toggled the Ultimate's menu"
+    for _ in range(20):                    # the menu takes a moment to draw, or to give the screen back
+        time.sleep(0.1)
+        if read_mem(0x0400, 40) != before:
+            break
+    opened = b"Ultimate" in read_mem(0x0400, 40)
+    return "the Ultimate's menu is open" if opened else "the Ultimate's menu is closed"
 
 
 STR = {"type": "string"}
