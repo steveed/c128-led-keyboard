@@ -115,6 +115,7 @@ on a textured plate, mostly because I don't have a smooth PETG plate.
 | 5 | M3 heat-set insert, Ø4 hole | rear bezel columns |
 | 2 | M3 x 8 socket cap | floor → front bezel columns (self-tapping into a 2.6 mm hole; the columns are only 6 mm dia) |
 | 1 | DB25 panel-mount connector + 2 x 4-40 jack screws | rear wall |
+| *or* 1 | DB25 pigtail (molded plug, bare wires), `port_insert.stl`, 2 x M2 x 3 heat-set inserts, 2 x M2 x 5 screws, a zip tie, a 2 x 13 Dupont housing and 25 crimp pins | rear wall, to J2 |
 | 6 | rubber bumper feet, ≤ 12 mm | underside |
 | 1 | USB-C cable, plug overmold ≥ 15 mm | rear wall to J1 (wired use) |
 | 4 | M2.5 x 6 screw (self-tapping into the standoffs) | battery board, if fitted |
@@ -127,6 +128,58 @@ and bosses, fit the four rear wafer-head screws → route the cable → glue the
 on the scarf (a thin bead on the slope, press together, wipe the squeeze-out from the top
 face before it sets) → lay the bezel on, columns through the plate slots, press the front
 until the four hooks click → seven screws from below → feet.
+
+## DB25 pigtail insert
+
+Instead of a DB25 panel connector, the rear port can take a **pigtail**: a cable with a molded
+DB25 plug on the outside end and bare wires inside.  [`stl/port_insert.stl`](stl/port_insert.stl)
+plugs the DB25 cutout from outside, flush with the wall's inside face, with a flange over the
+cutout; the cable runs through its middle, and a collar on the inside has a groove for a zip
+tie, so a pull on the cable stops at the insert rather than the wires.  It fits a tray already
+printed for a panel connector:
+
+* **Two M2 heat-set inserts** (M2 x 3 mm, for a 3.2 mm hole) press into the cutout's two
+  jack-screw holes from outside, flush with the wall's outside face.
+* **Two M2 x 5 screws** go through the flange into them.
+* Print the insert flange-down (as exported), so the visible face is the bed side.
+* Set `pi_cable_d` to your cable's diameter (default 7.0 mm; up to about 8.3 mm fits, set by the collar clearing the board above it, and the model checks it)
+  and `make` to regenerate it.
+
+Inside, the bare wires go to J2 on the board.  J2 is a 2 x 13 shrouded header, so the easy
+termination is a 2 x 13 Dupont housing with a crimped female pin on each wire, plugged onto J2.
+J2's pin *n* is the same as conductor *n* of an IDC ribbon (see
+[`dongle/bench/README.md`](../dongle/bench/README.md)), so the wiring is:
+
+| DB25 pin | J2 pin | signal |
+|---|---|---|
+| 1 | 1 | GND |
+| 2 | 3 | (no pin on the C128) |
+| 3 | 5 | RESTORE |
+| 4 | 7 | +5 V |
+| 5 | 9 | ROW3 |
+| 6 | 11 | ROW6 |
+| 7 | 13 | ROW5 |
+| 8 | 15 | ROW4 |
+| 9 | 17 | ROW7 |
+| 10 | 19 | ROW2 |
+| 11 | 21 | ROW1 |
+| 12 | 23 | ROW0 |
+| 13 | 25 | COL0 |
+| 14 | 2 | COL6 |
+| 15 | 4 | COL5 |
+| 16 | 6 | COL4 |
+| 17 | 8 | COL3 |
+| 18 | 10 | COL2 |
+| 19 | 12 | COL1 |
+| 20 | 14 | COL7 |
+| 21 | 16 | K0 |
+| 22 | 18 | K1 |
+| 23 | 20 | K2 |
+| 24 | 22 | 40/80 |
+| 25 | 24 | CAPS LOCK |
+
+J2 pin 26 is unused.  Pigtail wire colors aren't standard: meter each wire to its DB25 pin
+before crimping, and check +5 V (J2 pin 7) and GND (J2 pin 1) before the first power-up.
 
 ## Things to measure before you print
 
