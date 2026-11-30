@@ -113,6 +113,27 @@ skirt_lap     = 8;      // the left half's skirt runs this far past the joint
 rear_port     = "db25"; // ["db25","cable","none"]
 port_x        = 43;     // center of the rear port (plate X).  Keep clear of the columns/bosses.
 cable_d       = 9;      // for rear_port = "cable"
+db25_cut      = [41.6, 12.8];   // the DB25 panel cutout, w x h
+db25_hole_x   = 23.52;          // its two jack-screw holes, either side of center (47.04 apart)
+db25_hole_d   = 3.2;            // also the hole an M2 heat-set insert wants (e.g. M2 x 3 mm)
+
+// Pigtail insert (part="port_insert"): instead of a DB25 panel connector, a DB25 cable with a
+// molded plug on the outside end and bare wires inside.  The insert plugs the DB25 cutout from
+// outside, flush with the wall's inside face, with a flange over the cutout.  Two M2 screws go
+// through the flange into M2 heat-set inserts pressed into the cutout's jack-screw holes, so it
+// fits a tray that was printed for a panel connector.  The cable runs through the middle; a
+// collar on the inside has a groove for a zip tie, so a pull on the cable stops at the insert.
+pi_cable_d    = 7.0;    // the cable's outside diameter: measure yours
+pi_cable_clear = 0.4;
+pi_clear      = 0.2;    // plug -> cutout, each side
+pi_flange_t   = 2.0;
+pi_flange_m   = 3.0;    // flange margin around the cutout, top and bottom
+pi_flange_r   = 3.0;
+pi_screw_d    = 2.4;    // M2 clearance
+pi_collar_t   = 2.0;    // collar wall around the cable
+pi_collar_l   = 10;     // how far the collar reaches into the case
+pi_tie_w      = 4.0;    // zip-tie groove width
+pi_tie_d      = 0.8;    // and depth
 
 foot_d        = 12.5;   // rubber bumper recesses in the underside
 foot_depth    = 1.0;
@@ -522,8 +543,8 @@ module tray_cuts() {
     for (f = feet) floorf() translate([f[0], yf(f[1]), -floor_t - 1]) cylinder(d = foot_d, h = 1 + foot_depth);
     // rear port
     if (rear_port == "db25") translate([port_x, out_y1 - wall / 2, port_z]) rotate([90, 0, 0]) {
-        linear_extrude(wall + 4, center = true) square([41.6, 12.8], center = true);
-        for (sx = [-1, 1]) translate([sx * 23.52, 0, 0]) cylinder(d = 3.2, h = wall + 4, center = true, $fn = 24);
+        linear_extrude(wall + 4, center = true) square(db25_cut, center = true);
+        for (sx = [-1, 1]) translate([sx * db25_hole_x, 0, 0]) cylinder(d = db25_hole_d, h = wall + 4, center = true, $fn = 24);
     }
     if (rear_port == "cable") translate([port_x, out_y1 - wall / 2, port_z]) rotate([90, 0, 0])
         cylinder(d = cable_d, h = wall + 4, center = true);
@@ -748,6 +769,55 @@ module bezel_left_region(c = 0) {
 module bezel_left()  { intersection() { bezel(); bezel_left_region(0); } }
 module bezel_right() { difference()   { bezel(); bezel_left_region(joint_clear); } }
 
+/* ---------------------------------------------------------------- pigtail insert */
+
+// port_insert: in its print frame, the flange's outside face on the bed (z = 0), x along the
+// wall, y up the wall, z into the case.  Flange, then the plug that fills the cutout (flush with
+// the wall's inside face), then the collar; a hole through all of it for the cable.
+pi_wall_t = wall + corner_grow;                     // the rear wall's thickness
+module port_insert() {
+    fw = 2 * (db25_hole_x + 4.5);                   // wide enough to carry the screws
+    fh = db25_cut[1] + 2 * pi_flange_m;
+    cd = pi_cable_d + pi_cable_clear;
+    co = pi_cable_d + 2 * pi_collar_t;
+    difference() {
+        union() {
+            // flange, with a 0.8 mm chamfer on the outside edge (the bed side)
+            hull() {
+                linear_extrude(0.01) rrect(-fw / 2 + 0.8, -fh / 2 + 0.8, fw / 2 - 0.8, fh / 2 - 0.8, pi_flange_r - 0.8);
+                translate([0, 0, 0.8]) linear_extrude(pi_flange_t - 0.8) rrect(-fw / 2, -fh / 2, fw / 2, fh / 2, pi_flange_r);
+            }
+            // plug: the cutout less the clearance, the wall's thickness deep
+            translate([0, 0, pi_flange_t - 0.01]) linear_extrude(pi_wall_t + 0.01)
+                square([db25_cut[0] - 2 * pi_clear, db25_cut[1] - 2 * pi_clear], center = true);
+            // collar on the inside, with the zip-tie groove near its end
+            translate([0, 0, pi_flange_t + pi_wall_t - 0.01]) difference() {
+                cylinder(d = co, h = pi_collar_l + 0.01, $fn = 64);
+                translate([0, 0, pi_collar_l - pi_tie_w - 1.5]) difference() {
+                    cylinder(d = co + 1, h = pi_tie_w, $fn = 64);
+                    cylinder(d = co - 2 * pi_tie_d, h = pi_tie_w, $fn = 64);
+                }
+            }
+        }
+        // the cable, with a small lead-in chamfer on the outside
+        translate([0, 0, -1]) cylinder(d = cd, h = pi_flange_t + pi_wall_t + pi_collar_l + 2, $fn = 64);
+        translate([0, 0, -0.01]) cylinder(d1 = cd + 1.2, d2 = cd, h = 0.6, $fn = 64);
+        // M2 screws into the heat-set inserts in the wall
+        for (sx = [-1, 1]) translate([sx * db25_hole_x, 0, -1]) cylinder(d = pi_screw_d, h = pi_flange_t + 2, $fn = 24);
+    }
+}
+// in place on the case, for the assembly view: the print frame's z runs into the case (-y)
+module port_insert_placed() {
+    translate([port_x, out_y1 + pi_flange_t, port_z]) rotate([90, 0, 0]) port_insert();
+}
+// the collar must stay under the PCB and clear of the floor
+pi_collar_r = (pi_cable_d + 2 * pi_collar_t) / 2;
+if (rear_port == "db25") {
+    assert(port_z + pi_collar_r <= -(plate_t + plate_to_pcb + pcb_t) - 0.5, "the pigtail insert's collar reaches the PCB");
+    assert(port_z - pi_collar_r >= zfl(cav_y1 - pi_collar_l) + 0.5, "the pigtail insert's collar reaches the floor");
+    assert(pi_cable_d + pi_cable_clear + 2 <= db25_cut[1] - 2 * pi_clear, "the cable is too thick for the DB25 cutout");
+}
+
 /* ---------------------------------------------------------------- reference geometry */
 
 // plate_ref: stand-ins for the steel plate (with its holes, slots and key openings) and the
@@ -806,10 +876,12 @@ if (part == "assembly") cropped() {
     if (search(["tray"], show)  != [[]]) { tray_left(); tray_right(); }
     if (search(["bezel"], show) != [[]]) color("lightsteelblue") { bezel_left(); bezel_right(); }
     if (search(["plate"], show) != [[]]) plate_ref();
+    if (search(["insert"], show) != [[]] && rear_port == "db25") color("dimgray") port_insert_placed();
 }
 else if (part == "tray")        print_tray()  cropped() tray();
 else if (part == "bezel")       print_bezel() cropped() bezel();
 else if (part == "tray_left")   translate([-(out_x0 + tray_split_x) / 2, -(out_y0 + out_y1) / 2, 0]) print_tray()  cropped() tray_left();
 else if (part == "tray_right")  translate([-(out_x1 + tray_split_x) / 2, -(out_y0 + out_y1) / 2, 0]) print_tray()  cropped() tray_right();
 else if (part == "bezel_left")  translate([-(out_x0 + bezel_split_x) / 2, (out_y0 + out_y1) / 2, 0]) print_bezel() cropped() bezel_left();
+else if (part == "port_insert") port_insert();
 else if (part == "bezel_right") translate([-(out_x1 + bezel_split_x) / 2, (out_y0 + out_y1) / 2, 0]) print_bezel() cropped() bezel_right();
