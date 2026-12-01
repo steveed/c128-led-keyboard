@@ -7,7 +7,7 @@ OPENSCAD ?= docker compose -f ../docker-compose.yml run --rm -T -w /repo/case op
 
 all: $(STLS) preview.png preview_rear.png
 
-stl/%.stl: c128d_case.scad
+stl/%.stl: c128d_case.scad fonts/Michroma-Regular.ttf
 	@mkdir -p stl
 	$(OPENSCAD) --backend=manifold --export-format=binstl -o $@ -D 'part="$*"' $< </dev/null
 

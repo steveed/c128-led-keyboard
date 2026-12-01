@@ -37,8 +37,10 @@ a direct fit; this version adds what the LED keyboard needs:
   a rounded pocket and `part="badge_plate"`, a glue-in plate with raised letters (change
   filament at 1.2 mm).  `badge_inlay = false` gives plain 0.7 mm engravings instead.
   `badge_text`, `badge_size`, `badge_font` and `logo_d` change them; `badges = false` leaves
-  them out.  The container only has the DejaVu fonts, so the text is DejaVu Sans
-  Bold; a Microgramma-style face such as Michroma would look closer to the C128's own badge.
+  them out.  The text is Michroma, a Microgramma-style face like the C128's own badge, from
+  `fonts/Michroma-Regular.ttf` (SIL OFL, `fonts/OFL.txt`); the source loads it with `use <>`,
+  so neither the container nor a desktop OpenSCAD needs it installed.  Its strokes are about
+  0.5 mm at `badge_size = 6`, fine for a 0.4 mm nozzle.
 * **Softer edges.**  The vertical corners are 12 mm instead of 6, the cavity's corners are
   rounded to 6 mm to match (the most that clears the plate's square corners), and the walls
   thicken by about 1 mm so the corners keep the full wall thickness; the footprint is now about

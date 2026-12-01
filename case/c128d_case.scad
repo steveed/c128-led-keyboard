@@ -236,12 +236,14 @@ inlay_clear   = 0.1;    // gap around each insert and the plate
 badge_margin  = 1.6;    // plate border around the letters (also its corner radius)
 badge_relief  = 0.6;    // how far the letters stand above the plate (and the bezel top)
 badge_text    = "C128 LEDBoard";
-badge_font    = "DejaVu Sans:style=Bold";   // only the DejaVu faces are in the openscad container;
-                                            // drop a Microgramma-style .ttf in case/ and use(<...>) it for the C128 look
+badge_font    = "Michroma";                 // fonts/Michroma-Regular.ttf (OFL), loaded by the use<> below, so the
+                                            // container needs nothing installed; the original's Microgramma look
 badge_size    = 6.0;                        // text size (cap height is about 0.73 of this)
 logo_d        = 14;                         // the C's outer diameter; the flags reach 0.53 of it past the center
 
 $fn = 48;
+
+use <fonts/Michroma-Regular.ttf>
 
 /* ------------------------------------------------ geometry from plate.step / kicad */
 
