@@ -25,12 +25,19 @@ a direct fit; this version adds what the LED keyboard needs:
 * **Finger holes for BOOT and RESET.**  Both buttons face down under the board; a paperclip
   through the two 3.2 mm floor holes presses them, so the ESP32 can be put into download mode
   without opening the case.
-* **Badges.**  The Commodore C= logo is engraved into the bezel top at the lower left, under
-  the main block, and "C128 LEDBoard" at the lower right, under the keypad, 0.7 mm deep like
-  the AMIGA lettering on the a1200kb case.  The bezel prints face down, so the engravings are
-  open to the bed; fill them with paint, or change filament after the first 0.7 mm, for
-  contrast.  `badge_text`, `badge_size`, `badge_font` and `logo_d` change them; `badges =
-  false` leaves them out.  The container only has the DejaVu fonts, so the text is DejaVu Sans
+* **Badges.**  The Commodore C= logo sits in the bezel top at the lower left, under the main
+  block, and "C128 LEDBoard" at the lower right, under the keypad, printed in colour as part of
+  the bezel with an AMS.  Each has a 1.2 mm pocket in its own shape on the bezel's face, filled
+  by colour parts exported in the bezel half's position: `logo_blue.stl` (the C and the upper
+  flag) and `logo_red.stl` (the lower flag) with `bezel_left.stl`, and `badge_letters.stl`
+  with `bezel_right.stl`.  Load a bezel half and its colour parts at once, say yes when Bambu
+  Studio asks to load them as one object with multiple parts, and give each part its
+  filament.  Without an AMS: `logo_ams = false` gives the logo a pocket with `inlay_clear`
+  around it and `part="logo_inserts"` glue-in pieces, and `text_ams = false` gives the name
+  a rounded pocket and `part="badge_plate"`, a glue-in plate with raised letters (change
+  filament at 1.2 mm).  `badge_inlay = false` gives plain 0.7 mm engravings instead.
+  `badge_text`, `badge_size`, `badge_font` and `logo_d` change them; `badges = false` leaves
+  them out.  The container only has the DejaVu fonts, so the text is DejaVu Sans
   Bold; a Microgramma-style face such as Michroma would look closer to the C128's own badge.
 * **Softer edges.**  The vertical corners are 12 mm instead of 6, the cavity's corners are
   rounded to 6 mm to match (the most that clears the plate's square corners), and the walls
@@ -51,7 +58,7 @@ them after changing parameters.  Both run OpenSCAD in the repo's container.
 ## How it goes together
 
 ```
-                 bezel (top frame, 2 halves, butt joint at x=30)
+                 bezel (top frame, 2 halves, half lap at x=30)
    ┌──────────────────────────────────────────-──────────────┐
    │  ┌──────────────── keycaps ────────────────┐            │
    │  │  plate (1.5 mm steel, sits on bosses)   │  4 plate   │  <- wafer-head screws sit in
@@ -75,15 +82,15 @@ them after changing parameters.  Both run OpenSCAD in the repo's container.
   face-down without supports.  A 1.2 mm skirt drops into the 2 mm gap between the plate edge
   and the wall to register the bezel to the tray.
 * The tray halves interlock with a lap joint (outer half of the front/rear walls + upper half
-  of the floor).  The bezel halves meet on a 45° scarf: the left half's top surface rides
-  2.6 mm over the right half on a sloped face that is also the glue surface, and the left
-  half's skirt runs 8 mm past the joint underneath so the halves key together while a bead of
-  CA or epoxy on the slope sets.  Both halves still print face-down without supports (the
-  slope is exactly 45°).  The two split lines are staggered by 35 mm so each bezel half
-  bridges the tray joint.  Once the plate is screwed down the
+  of the floor).  The bezel halves meet on a flat half lap: for 8 mm past the split the left
+  half keeps the upper half of the 3.6 mm slab and slides over the right half's lower half,
+  with 0.15 mm (`joint_clear`) under the lap for the glue.  The bezel prints face down, so the
+  left half's lap is on the bed, but the right half's is a 1.8 mm-high shelf: give it support
+  (a support interface material lifts off cleanly).  The two split lines are staggered by 35 mm so
+  each bezel half bridges the tray joint.  Once the plate is screwed down the
   steel plate is the structural spine — the printed parts just hang off it.
-* The floor is tilted 5° relative to the plate, so the case is 18 mm tall at the front and
-  31 mm at the rear.  Overall footprint is 410 x 147 mm.
+* The floor is tilted 5° relative to the plate, so the case is 19.5 mm tall at the front and
+  32.5 mm at the rear.  Overall footprint is 412 x 149 mm.
 * The rear wall has a standard DB25 panel-connector cutout (47.04 mm hole spacing) at
   x ≈ 43 mm, directly behind the FFC connector on the PCB.  Set `rear_port = "cable"` for a
   plain 9 mm grommet hole instead, or `"none"`.
@@ -97,8 +104,19 @@ All four parts fit a 256 x 256 mm bed (Bambu P2S / P1S / X1C) with room to spare
 |---|---|---|
 | tray_left | 198 x 150 x 29 | as exported (floor down) |
 | tray_right | 222 x 150 x 29 | as exported (floor down) |
-| bezel_left | 233 x 149 x 26 | as exported (top face down) |
-| bezel_right | 187 x 149 x 26 | as exported (top face down) |
+| bezel_left | 233 x 149 x 27 | as exported (top face down) |
+| bezel_right | 187 x 149 x 27 | as exported (top face down); support under the lap shelf at the split |
+| bezel_joint_test | 44 x 149 x 5 (both pieces) | as exported; a slice across the bezel joint (support the lap shelf) |
+| tray_joint_test | 42 x 150 x 9 (both pieces) | as exported; a slice across the tray joint |
+| logo_blue, logo_red | 1.2 thick | with bezel_left, as one object (AMS); the logo's two colours |
+| badge_letters | 1.2 thick | with bezel_right, as one object (AMS); the name's colour |
+| badge_test | 82 x 44 x 3.6 (both pieces) | as exported (face down); the bezel around the two badge pockets |
+| badge_test_blue, badge_test_red, badge_test_letters | 1.2 thick | with badge_test, as one object (AMS) |
+
+Print the two joint tests and `badge_test` first (a few minutes each).  Both halves of each test slice come on
+one plate, 20 mm apart: push them together.  The laps should seat by hand with no force
+and no visible play.  If they're tight, raise `joint_clear` (0.15 -> 0.2).  If they're loose,
+lower it (0.1).  Then rebuild and print the halves.
 
 The STLs are already in their print orientation.  Suggested settings: 0.2 mm layers,
 4-5 walls, 25 % infill, PETG or ABS/ASA preferred over PLA for the tray (warping over a
@@ -125,8 +143,8 @@ on a textured plate, mostly because I don't have a smooth PETG plate.
 Assembly order: fit inserts → join tray halves (drop the left half's tongue into the right
 half's pocket; a drop of CA glue on the lap is optional) → lower the plate/PCB onto the pins
 and bosses, fit the four rear wafer-head screws → route the cable → glue the two bezel halves
-on the scarf (a thin bead on the slope, press together, wipe the squeeze-out from the top
-face before it sets) → lay the bezel on, columns through the plate slots, press the front
+(a thin bead on the right half's lap, lay both halves face-down on a flat surface and slide
+the left half's lap over it so the tops are flush, and wipe the squeeze-out before it sets) → lay the bezel on, columns through the plate slots, press the front
 until the four hooks click → seven screws from below → feet.
 
 ## DB25 pigtail insert
@@ -189,9 +207,10 @@ derived from the switch positions in the PCB, assuming caps are 19.05 mm per uni
 spacebar at 9u (`space_cap_w`).  `key_clear` (1.2 mm) is the gap between every cap edge and the
 bezel.  Set `group_openings = false` for a single large opening instead.
 
-The bezel top sits 2.9 mm above the plate.  Measured on a built
+The bezel top sits 3.9 mm above the plate.  Measured on a built
 keyboard with original C128 caps on Outemu mid-low switches, the keycap skirts sit 6.3-7.2 mm
-above the plate at rest and 3.8-4.6 mm when pressed, so there is over 1 mm of margin.  If you
+above the plate at rest and 3.8-4.6 mm when pressed, so pressed caps reach about level with
+the bezel top, inside the openings, which have `key_clear` around every cap.  If you
 use different caps or switches, check that and adjust `bezel_t` / `bezel_gap`.
 
 ## Parameters worth knowing
@@ -202,9 +221,9 @@ Everything is at the top of the `.scad`.  The ones you're most likely to touch:
 * `under_pcb` — clearance under the PCB at the front wall; raise it if you need room for
   a cable adapter board.
 * `tray_split_x`, `bezel_split_x` — move the joints; keep every half under ~250 mm (the
-  left bezel half is `skirt_lap` longer than the split position suggests).
-* `bezel_scarf`, `skirt_lap` — the bezel joint's slope and skirt stagger.  Leave the slope at
-  45° unless you are happy to print the right half with supports.
+  left bezel half is `bezel_lap` longer than the split position suggests).
+* `joint_clear`, `bezel_lap`, `lap`, `lap_w` — the joints' clearance and lap lengths.  Print the
+  joint tests after changing them.
 * `rear_port`, `port_x` — connector style and position.
 * `insert_d` — set to 2.6 to skip heat-set inserts and self-tap everything.
 
@@ -250,7 +269,7 @@ I like the look of the original keyboard case, this one is a bit square. It does
 we could make it look a lot nicer. OG 128D keyboard (`docs/c128d-keyboard-reference.jpg`):
 
 1. **Big soft edges.**  *Done:* 12 mm vertical corners and rounded top and bottom edges
-   (`corner_r`, `edge_r`, `base_r`).  The bezel is only 2.6 mm thick, which caps its top round
+   (`corner_r`, `edge_r`, `base_r`).  The bezel is only 3.6 mm thick, which caps its top round
    at about 2 mm; a thicker, softer top edge comes with item 2's deeper front deck.
 2. **Wide, sloped front deck.**  The original has a broad front bezel that falls away to a
    thin lip; ours is a narrow rim.  Extend tray and bezel forward 20 to 25 mm and slope the

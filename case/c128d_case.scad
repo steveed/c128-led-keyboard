@@ -17,7 +17,8 @@
 // (Bambu P2S in my setup):
 //
 //   tray_left / tray_right    bottom tray, joined by a lap joint at `tray_split_x`
-//   bezel_left / bezel_right  top frame, butt-joined at `bezel_split_x`
+//   bezel_left / bezel_right  top frame, joined by a half lap at `bezel_split_x`
+//   bezel_joint_test / tray_joint_test   short slices across each joint, to test the fit
 //
 // The two split lines are staggered so each bezel half straddles the tray joint.
 //
@@ -46,7 +47,7 @@
 // *_cuts() modules are always subtracted; anything with "floorf" in it works in the
 // tilted floor frame (see helpers).
 
-part = "assembly"; // ["assembly","tray","bezel","tray_left","tray_right","bezel_left","bezel_right"]
+part = "assembly"; // ["assembly","tray","bezel","tray_left","tray_right","bezel_left","bezel_right","bezel_joint_test","tray_joint_test","logo_inserts","badge_plate","badge_test","logo_blue","logo_red","badge_test_blue","badge_test_red","badge_letters","badge_test_letters"]
 crop = [];         // optional [x0, y0, x1, y1] (plate coords) to show only a region of the assembly
 show = ["tray", "bezel", "plate"];  // what to include in the assembly view
 
@@ -72,7 +73,7 @@ pcb_t         = 1.6;
 under_pcb     = 6.0;    // clearance under the PCB at the front wall (rear is deeper because of the tilt)
 
 bezel_gap     = 0.3;    // bezel underside sits this far above the plate top (= tray wall top)
-bezel_t       = 2.6;    // bezel top plate thickness.  Top sits 2.9 mm above the plate; measured pressed keycap skirts sit >= 3.8 mm
+bezel_t       = 3.6;    // bezel top plate thickness.  Top sits 3.9 mm above the plate; measured pressed keycap skirts sit >= 3.8 mm (they're inside the openings)
 bezel_cham    = 1.2;    // 45 deg chamfer on a raised rear deck's edge (only with tall plate screws)
 open_cham     = 0.8;    // 45 deg chamfer on the key opening edge
 key_clear     = 1.2;    // gap between keycap envelope and bezel opening
@@ -100,15 +101,15 @@ screw_recess  = 0.5;    // how far the case screw heads sit inside the underside
 cbore_floor   = 1.5;    // material left under the screw head (floor + column pad); sets thread engagement
 
 tray_split_x  = -5;     // tray lap joint position (plate X)
-bezel_split_x = 30;     // bezel joint position (plate X), measured at the bezel underside
-lap           = 8;      // floor lap length
-lap_w         = 6;      // wall lap length
+bezel_split_x = 30;     // bezel joint position (plate X), where the underside's seam is
+lap           = 8;      // tray floor lap length
+lap_w         = 6;      // tray wall lap length
 joint_clear   = 0.15;
-// Bezel joint: a 45 deg scarf through the slab (the left half's top surface rides over the
-// right half by bezel_t, a ~3.7 mm wide sloped glue face) plus a stagger in the skirt so the
-// halves key together.  45 deg prints without supports on both halves; do not go shallower.
-bezel_scarf   = 45;     // scarf angle from horizontal
-skirt_lap     = 8;      // the left half's skirt runs this far past the joint
+// Bezel joint: a flat half lap.  The left half keeps the upper half of the slab for bezel_lap
+// mm past the split, and it lies over the right half's lower half; glue goes on the flat lap.
+// The bezel prints face down, so the left half's lap is on the bed, but the right half's is a
+// shelf bezel_t / 2 above it: give that shelf support.
+bezel_lap     = 8;
 
 rear_port     = "db25"; // ["db25","cable","none"]
 port_x        = 43;     // center of the rear port (plate X).  Keep clear of the columns/bosses.
@@ -211,8 +212,29 @@ bat_rim_gap   = 14;               // a gap in the middle of each side of the rim
 // (right-aligned with the keypad's opening), like the AMIGA lettering on the a1200kb case.  The
 // bezel prints face down, so the engravings are open to the bed and the layer above bridges
 // them; fill them with paint, or use a filament change, for contrast.
+//
+// badge_inlay = true turns them into pockets for separately printed, glued-in parts, in
+// whatever colours: the logo's C and two flags drop into one pocket the logo's shape
+// (part="logo_inserts"), and the name goes on a plate with raised letters that drops into a
+// rounded pocket (part="badge_plate").  part="badge_test" is the bezel around both pockets,
+// to try the fit.
+//
+// logo_ams = true (with badge_inlay) prints the logo in colour as part of the bezel, for an
+// AMS, instead of glued-in pieces: the pocket is the logo's exact shape, and logo_blue (the C
+// and the upper flag) and logo_red (the lower flag) are exported in bezel_left's print frame
+// (badge_test_blue / badge_test_red in badge_test's).  Load them with the bezel as one object
+// with three parts and give each part its filament.
+// text_ams = true does the same for the name, in one colour: the pocket is the letters' exact
+// shape, and badge_letters (badge_test_letters) fills it, in bezel_right's (badge_test's) frame.
 badges        = true;
-badge_depth   = 0.7;
+badge_depth   = 0.7;    // engraving depth (badge_inlay = false)
+badge_inlay   = true;
+logo_ams      = true;   // the logo as colour parts printed with the bezel (else glued-in pieces)
+text_ams      = true;   // the name as a colour part printed with the bezel (else a glued-in plate)
+inlay_depth   = 1.2;    // pocket depth = insert and plate thickness, so they sit flush
+inlay_clear   = 0.1;    // gap around each insert and the plate
+badge_margin  = 1.6;    // plate border around the letters (also its corner radius)
+badge_relief  = 0.6;    // how far the letters stand above the plate (and the bezel top)
 badge_text    = "C128 LEDBoard";
 badge_font    = "DejaVu Sans:style=Bold";   // only the DejaVu faces are in the openscad container;
                                             // drop a Microgramma-style .ttf in case/ and use(<...>) it for the C128 look
@@ -332,7 +354,7 @@ if (deck_raise > 0) echo(str("WARNING: plate screw heads too tall to pocket; rea
 if (front_hooks) echo(str("hook tab bending strain ~", round(1000 * 1.5 * hook_t * (hook_bump - 0.2) / (hook_len * hook_len)) / 10,
                           " %  (keep under ~1 % for PETG/ASA)"));
 echo(str("tray halves: ", tray_split_x - out_x0, " / ", out_x1 - tray_split_x,
-         "   bezel halves: ", bezel_split_x + skirt_lap - out_x0, " / ", out_x1 - bezel_split_x));
+         "   bezel halves: ", bezel_split_x + bezel_lap - out_x0, " / ", out_x1 - bezel_split_x));
 
 // badges: centered in the strip between the openings and the bezel's rounded front edge
 badge_y  = (out_y0 + edge_r + main_y0 - key_clear) / 2;
@@ -407,24 +429,63 @@ module post(x, y, d, z1) {
 // logo's construction: a ring (outer radius 1, inner ellipse 0.550 x 0.529 offset 0.021 right)
 // cut off by a vertical line at x = 0.305, and two flags, mirror images of each other, each a
 // quadrilateral with its outer end slanted about 46 deg, reaching x = 1.058, 0.070 apart.
-module cbm_logo2d(d) {
-    r = d / 2;
-    scale(r) {
-        difference() {
-            circle(1, $fn = 96);
-            translate([0.021, 0]) scale([0.550, 0.529]) circle(1, $fn = 96);
-            translate([0.305, -2]) square([3, 4]);
-        }
-        polygon([[0.314, 0.380], [1.058, 0.380], [0.725, 0.035], [0.314, 0.035]]);
-        polygon([[0.314, -0.380], [1.058, -0.380], [0.725, -0.035], [0.314, -0.035]]);
+module cbm_logo2d(d) { cbm_c2d(d); cbm_flag2d(d, 1); cbm_flag2d(d, -1); }
+module cbm_c2d(d) {
+    scale(d / 2) difference() {
+        circle(1, $fn = 96);
+        translate([0.021, 0]) scale([0.550, 0.529]) circle(1, $fn = 96);
+        translate([0.305, -2]) square([3, 4]);
     }
 }
+// the upper (s = 1) or lower (s = -1) flag
+module cbm_flag2d(d, s) {
+    scale(d / 2) scale([1, s]) polygon([[0.314, 0.380], [1.058, 0.380], [0.725, 0.035], [0.314, 0.035]]);
+}
+
+// the name, right-aligned on its anchor
+module badge_text2d() { text(badge_text, size = badge_size, font = badge_font, halign = "right", valign = "center"); }
+// the inlay pockets.  The C and the flags are only 0.06 mm apart (and the flags 0.5 mm), too
+// little to print a rib between them, so the logo's pocket closes those gaps and the inserts
+// keep them.  The name's pocket is the plate's outline: the text's hull grown by badge_margin.
+module logo_pocket2d() {
+    if (logo_ams) cbm_logo2d(logo_d);
+    else offset(r = -0.3) offset(r = 0.3 + inlay_clear) cbm_logo2d(logo_d);
+}
+// the logo's two colours: 1 = the C and the upper flag, 2 = the lower flag
+module logo_colour2d(i) {
+    if (i == 1) { cbm_c2d(logo_d); cbm_flag2d(logo_d, 1); }
+    else cbm_flag2d(logo_d, -1);
+}
+// a colour part in place in the bezel (plate coords), filling its share of the pocket
+module logo_colour(i) { translate([logo_cx, badge_y, main_top - inlay_depth]) linear_extrude(inlay_depth) logo_colour2d(i); }
+module badge_pocket2d() { if (text_ams) badge_text2d(); else badge_plate2d(); }
+module badge_plate2d() { offset(r = badge_margin) hull() badge_text2d(); }
+// the name's colour part in place in the bezel (plate coords)
+module badge_letters() { translate([text_x1, badge_y, main_top - inlay_depth]) linear_extrude(inlay_depth) badge_text2d(); }
 
 // badges2d: both badges in place (plate coords)
 module badges2d() {
     translate([logo_cx, badge_y]) cbm_logo2d(logo_d);
-    translate([text_x1, badge_y])
-        text(badge_text, size = badge_size, font = badge_font, halign = "right", valign = "center");
+    translate([text_x1, badge_y]) badge_text2d();
+}
+module badge_pockets2d() {
+    translate([logo_cx, badge_y]) logo_pocket2d();
+    translate([text_x1, badge_y]) badge_pocket2d();
+}
+
+// logo_inserts: the C and the two flags, laid out to print face down (the bed side is the face,
+// textured like the bezel top), inlay_depth thick
+module logo_inserts() {
+    mirror([1, 0, 0]) linear_extrude(inlay_depth) {
+        cbm_c2d(logo_d);
+        translate([4, 0]) { cbm_flag2d(logo_d, 1); translate([0, -2]) cbm_flag2d(logo_d, -1); }
+    }
+}
+// badge_plate: the plate (the pocket less inlay_clear) with the letters standing badge_relief
+// on top.  Prints face up; change filament at z = inlay_depth for two-colour letters.
+module badge_plate() {
+    linear_extrude(inlay_depth) offset(delta = -inlay_clear) badge_plate2d();
+    translate([0, 0, inlay_depth - 0.01]) linear_extrude(badge_relief + 0.01) badge_text2d();
 }
 
 /* ---------------------------------------------------------------- key opening */
@@ -625,7 +686,7 @@ module tray() {
 // half of the floor for `lap` mm past the split and the outer half of the front and rear
 // walls for `lap_w` mm.  tray_left keeps this region shrunk by joint_clear (the tongue);
 // tray_right has it grown by joint_clear removed (the pocket), so the halves slide together
-// with 0.15 mm of clearance.
+// with 2 x joint_clear of clearance.
 module tray_joint(c) {
     xs = tray_split_x;
     // upper half of the floor between the wall inner faces
@@ -685,7 +746,8 @@ module bezel_cuts() {
     if (deck_raise > 0) translate([0, 0, z_top - 1]) linear_extrude(deck_under - z_top + 1)
         intersection() { cav2d(skirt_t + 0.2); halfplane_y(y_pocket0); }
     // the engraved badges
-    if (badges) translate([0, 0, main_top - badge_depth]) linear_extrude(badge_depth + 1) badges2d();
+    if (badges && badge_inlay) translate([0, 0, main_top - inlay_depth]) linear_extrude(inlay_depth + 1) badge_pockets2d();
+    if (badges && !badge_inlay) translate([0, 0, main_top - badge_depth]) linear_extrude(badge_depth + 1) badges2d();
     // shallow pockets over the plate screw heads
     if (head_pocket > 0) for (x = rear_holes_x)
         translate([x, rear_hole_y, deck_under - 1]) cylinder(d = plate_screw_head_d + 1.5, h = 1 + head_pocket);
@@ -753,18 +815,14 @@ module bezel() {
     }
 }
 
-// bezel_left_region: the volume that belongs to the left bezel half, with the joint shifted
-// +c in x.  Above the underside it is bounded by a plane rising at bezel_scarf deg from
-// (split, z_top), so the left half's top surface rides over the right half on a sloped glue
-// face; below the underside (skirt and hook tabs) the cut is straight at split + skirt_lap,
-// so the two halves key together.  bezel_left keeps it; bezel_right removes it grown by
-// joint_clear.
+// bezel_left_region: the volume that belongs to the left bezel half, grown by c: everything
+// west of the split, plus the upper half of the slab for bezel_lap mm past it.  bezel_left
+// keeps it; bezel_right removes it grown by joint_clear, which leaves joint_clear under the
+// lap and at its end.
 module bezel_left_region(c = 0) {
-    xs = bezel_split_x + c;
-    run = 40 / tan(bezel_scarf);                     // x run of the scarf over 40 mm of height
-    translate([0, 500, 0]) rotate([90, 0, 0]) linear_extrude(1000)
-        polygon([[-1000, z_top - 0.01], [xs, z_top - 0.01], [xs + run, z_top + 40], [-1000, z_top + 40]]);
-    translate([-1000, -500, -200]) cube([1000 + xs + skirt_lap, 1000, 200 + z_top]);
+    zl = z_top + bezel_t / 2;
+    translate([-1000, -500, -200]) cube([1000 + bezel_split_x + c, 1000, 400]);
+    translate([-1000, -500, zl - c]) cube([1000 + bezel_split_x + bezel_lap + c, 1000, 200]);
 }
 module bezel_left()  { intersection() { bezel(); bezel_left_region(0); } }
 module bezel_right() { difference()   { bezel(); bezel_left_region(joint_clear); } }
@@ -870,6 +928,31 @@ module cropped() {
     else children();
 }
 
+// badge_test: the bezel slab around the two badge pockets, face down like the bezel.  The
+// logo's piece is moved from the far left to sit beside the name's, centered under it.
+badge_test_dx = text_x1 - 37 - logo_cx;
+// the frames the printable parts are exported in, so the logo's colour parts line up
+module bezel_left_frame() { translate([-(out_x0 + bezel_split_x) / 2, (out_y0 + out_y1) / 2, 0]) print_bezel() children(); }
+module bezel_right_frame() { translate([-(out_x1 + bezel_split_x) / 2, (out_y0 + out_y1) / 2, 0]) print_bezel() children(); }
+module badge_test_frame() { translate([-(text_x1 - 37), badge_y - 12, 0]) children(); }
+module badge_test() {
+    m = 4;
+    print_bezel() {
+        intersection() {
+            bezel();
+            translate([0, 0, z_top]) linear_extrude(10) offset(delta = m) translate([text_x1, badge_y]) badge_plate2d();
+        }
+        translate([badge_test_dx, -24, 0]) intersection() {
+            bezel();
+            translate([logo_cx - logo_d / 2 - m, badge_y - logo_d / 2 - m, z_top]) cube([1.06 * logo_d + 2 * m, logo_d + 2 * m, 10]);
+        }
+    }
+}
+
+// test_window: a slab of the model between plate x0 and x1, for the joint test slices
+test_wall_h = 6;        // how much wall the tray test slice keeps above the floor
+module test_window(x0, x1) { translate([x0, -500, -200]) cube([x1 - x0, 1000, 400]); }
+
 // Part selector.  The assembly view shows the halves in place with the plate/PCB stand-in;
 // the printable parts are moved to the print orientation and centerd on the bed.
 if (part == "assembly") cropped() {
@@ -882,6 +965,27 @@ else if (part == "tray")        print_tray()  cropped() tray();
 else if (part == "bezel")       print_bezel() cropped() bezel();
 else if (part == "tray_left")   translate([-(out_x0 + tray_split_x) / 2, -(out_y0 + out_y1) / 2, 0]) print_tray()  cropped() tray_left();
 else if (part == "tray_right")  translate([-(out_x1 + tray_split_x) / 2, -(out_y0 + out_y1) / 2, 0]) print_tray()  cropped() tray_right();
-else if (part == "bezel_left")  translate([-(out_x0 + bezel_split_x) / 2, (out_y0 + out_y1) / 2, 0]) print_bezel() cropped() bezel_left();
+else if (part == "bezel_left")  bezel_left_frame() cropped() bezel_left();
+else if (part == "logo_blue")   bezel_left_frame() logo_colour(1);
+else if (part == "logo_red")    bezel_left_frame() logo_colour(2);
+else if (part == "bezel_right") bezel_right_frame() cropped() bezel_right();
+else if (part == "badge_letters") bezel_right_frame() badge_letters();
 else if (part == "port_insert") port_insert();
-else if (part == "bezel_right") translate([-(out_x1 + bezel_split_x) / 2, (out_y0 + out_y1) / 2, 0]) print_bezel() cropped() bezel_right();
+else if (part == "logo_inserts") logo_inserts();
+else if (part == "badge_plate")  badge_plate();
+else if (part == "badge_test")   badge_test_frame() badge_test();
+else if (part == "badge_test_blue") badge_test_frame() print_bezel() translate([badge_test_dx, -24, 0]) logo_colour(1);
+else if (part == "badge_test_letters") badge_test_frame() print_bezel() badge_letters();
+else if (part == "badge_test_red")  badge_test_frame() print_bezel() translate([badge_test_dx, -24, 0]) logo_colour(2);
+// the joint test slices: both halves of a short slice across the joint, pulled 10 mm apart
+else if (part == "bezel_joint_test") translate([-bezel_split_x, (out_y0 + out_y1) / 2, 0]) print_bezel() {
+    translate([-10, 0, 0]) intersection() { bezel_left();  test_window(bezel_split_x - 10, bezel_split_x + bezel_lap + 6); }
+    translate([ 10, 0, 0]) intersection() { bezel_right(); test_window(bezel_split_x - 10, bezel_split_x + bezel_lap + 6); }
+}
+else if (part == "tray_joint_test") translate([-tray_split_x, -(out_y0 + out_y1) / 2, 0]) intersection() {
+    print_tray() {
+        translate([-10, 0, 0]) intersection() { tray_left();  test_window(tray_split_x - 10, tray_split_x + lap_w + 6); }
+        translate([ 10, 0, 0]) intersection() { tray_right(); test_window(tray_split_x - 10, tray_split_x + lap_w + 6); }
+    }
+    translate([-500, -500, 0]) cube([1000, 1000, floor_t + test_wall_h]);   // the floor and the bottom of the walls
+}
