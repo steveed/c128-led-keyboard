@@ -51,6 +51,9 @@ void wifi_start(void)
     esp_wifi_get_config(WIFI_IF_STA, &cfg);   // the saved network, if any
     joined = cfg.sta.ssid[0] != 0;
     ESP_ERROR_CHECK(esp_wifi_start());
+    // no modem sleep: with it, each packet waits for the next beacon (100-350 ms), which the
+    // web page's live keys and typing feel.  Costs ~80 mA, fine on the C128's or USB's 5 V.
+    esp_wifi_set_ps(WIFI_PS_NONE);
 }
 
 void wifi_join(const char *ssid, const char *pass)
