@@ -424,13 +424,13 @@ function live() {
 async function poll() {
   if (!document.hidden) {
     try { await show(await api('/api/kbd')); }
-    catch (e) { $('chips').innerHTML = e.message === 'token' ? '<span>token needed: open the dongle page first</span>' : '<span>not answering</span>'; }
+    catch (e) { $('chips').innerHTML = e.message === 'token' ? '<span>not signed in: sign in on the <a href="/">dongle page</a></span>' : '<span>not answering</span>'; }
   }
   setTimeout(poll, 150);
 }
 
 load().then(() => { chips(); live(); }).catch(e => {
-  $('chips').innerHTML = e.message === 'token' ? '<span>token needed: open the dongle page first</span>' : '<span>not answering</span>';
+  $('chips').innerHTML = e.message === 'token' ? '<span>not signed in: sign in on the <a href="/">dongle page</a></span>' : '<span>not answering</span>';
 });
 </script>
 </body>

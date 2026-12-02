@@ -61,12 +61,12 @@ label { color: var(--muted); font-size: 14px; display: inline-flex; gap: 6px; al
   </header>
 
   <section id="tokenbox" hidden>
-    <h2>Token</h2>
+    <h2>Sign in</h2>
     <form class="row" id="tokenform">
-      <input type="text" id="token" autocomplete="off" spellcheck="false" placeholder="32 hex characters">
-      <button type="submit" class="primary">Save</button>
+      <input type="password" id="token" autocomplete="current-password" placeholder="the dongle's password">
+      <button type="submit" class="primary">Sign in</button>
     </form>
-    <p class="small">The dongle wants its token before it types. Get it on the USB console: <code>make c128 ARGS='cmd token'</code>, or <code>ctrl-] d</code> in <code>make monitor</code>. This browser keeps it. Opening <code>http://c128-dongle.local/#&lt;token&gt;</code> saves it too.</p>
+    <p class="small" id="signmsg">The password set up on the dongle. This browser stays signed in. Forgotten it? Hold PAIR on the dongle for 3 seconds and set a new one from your phone. (A 32-character key from MCP or the USB console works here too.)</p>
   </section>
 
   <section>
@@ -157,6 +157,24 @@ label { color: var(--muted); font-size: 14px; display: inline-flex; gap: 6px; al
   </section>
 
   <section>
+    <h2>Access</h2>
+    <div class="row">
+      <button id="revealkey">Show the key for MCP and scripts</button>
+      <button id="signout">Sign out</button>
+    </div>
+    <div class="row" id="keyrow" hidden style="margin-top:8px">
+      <input type="text" id="key" readonly spellcheck="false">
+      <button id="copykey">Copy</button>
+    </div>
+    <p class="small" id="keynote" hidden>MCP clients and scripts send it as <code>Authorization: Bearer &lt;key&gt;</code>. Changing the password makes a new key.</p>
+    <form class="row" id="pwform" style="margin-top:10px">
+      <input type="password" id="pwold" autocomplete="current-password" placeholder="current password">
+      <input type="password" id="pwnew" autocomplete="new-password" placeholder="new password (8 or more)">
+      <button type="submit">Change password</button>
+    </form>
+  </section>
+
+  <section>
     <h2>Firmware</h2>
     <div class="row">
       <span class="chips"><span id="fwver">version …</span></span>
@@ -202,7 +220,7 @@ function send(body, onLine) {
     busy(true);
     try {
       const r = await fetch('/api/cmd', {method: 'POST', body, headers: auth()});
-      if (r.status === 401) { needToken(); log('err the token is missing or wrong', 'err'); return; }
+      if (r.status === 401) { needToken(); log('err not signed in', 'err'); return; }
       const reader = r.body.getReader(), dec = new TextDecoder();
       let rest = '';
       for (;;) {
@@ -262,12 +280,35 @@ $('go').onclick = () => {
 document.querySelectorAll('button[data-cmd]').forEach(b => b.onclick = () => cmd(b.dataset.cmd));
 document.querySelectorAll('button.lock[data-lock]').forEach(b => b.onclick = () =>
   cmd(`lock ${b.dataset.lock} ${b.getAttribute('aria-pressed') === 'true' ? 'off' : 'on'}`));
-$('tokenform').onsubmit = e => {
+const keep = t => { token = t; try { localStorage.setItem('c128-token', t); } catch (err) {} };
+$('tokenform').onsubmit = async e => {
   e.preventDefault();
-  token = $('token').value.trim().toLowerCase();
-  try { localStorage.setItem('c128-token', token); } catch (err) {}
+  const v = $('token').value;
   $('token').value = '';
-  status();
+  if (/^[0-9a-f]{32}$/i.test(v.trim())) { keep(v.trim().toLowerCase()); status(); return; }   // a key
+  try {
+    const r = await fetch('/api/login', {method: 'POST', body: v});
+    const s = (await r.text()).trim();
+    if (s.startsWith('ok ')) { keep(s.slice(3)); $('signmsg').textContent = ''; status(); }
+    else $('signmsg').textContent = s.replace(/^err /, '');
+  } catch (err) { $('signmsg').textContent = 'the dongle did not answer'; }
+};
+$('revealkey').onclick = () => { $('key').value = token; $('keyrow').hidden = $('keynote').hidden = false; };
+$('copykey').onclick = async () => {
+  try { await navigator.clipboard.writeText(token); $('copykey').textContent = 'Copied'; }
+  catch (e) { $('key').select(); document.execCommand('copy'); $('copykey').textContent = 'Copied'; }
+  setTimeout(() => $('copykey').textContent = 'Copy', 1500);
+};
+$('signout').onclick = () => { keep(''); $('keyrow').hidden = $('keynote').hidden = true; needToken(); };
+$('pwform').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await fetch('/api/password', {method: 'POST', headers: auth(),
+      body: JSON.stringify({old: $('pwold').value, new: $('pwnew').value})});
+    const s = (await r.text()).trim();
+    if (s.startsWith('ok ')) { keep(s.slice(3)); log('ok password changed: other browsers and MCP clients need signing in again'); $('pwold').value = $('pwnew').value = ''; }
+    else log(s, 'err');
+  } catch (err) { log('err the dongle did not answer', 'err'); }
 };
 $('cancel').onclick = async () => {
   try {
@@ -336,7 +377,7 @@ $('fwupload').onclick = () => {
 async function status() {
   try {
     const r = await fetch('/api/status', {headers: auth()});
-    if (r.status === 401) { needToken(); $('chips').innerHTML = '<span>token needed</span>'; return; }
+    if (r.status === 401) { needToken(); $('chips').innerHTML = '<span>sign in</span>'; return; }
     $('tokenbox').hidden = true;
     const s = await r.text();
     const kv = Object.fromEntries(s.replace(/^ok\s*/, '').split(/\s+/).map(p => p.split('=')));

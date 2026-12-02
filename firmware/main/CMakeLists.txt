@@ -8,8 +8,8 @@ if(DONGLE)
     # Wi-Fi, mDNS (espressif/mdns, main/idf_component.yml), the web page, and the USB keyboard
     # (espressif/usb_host_hid)
     set(APP_SRCS "dongle.c" "core.c" "typist.c" "proto.c" "ch446q.c" "locks.c" "wifi.c" "web.c" "auth.c" "mcp.c"
-        "usbkbd.c" "hidmap.c" "ota.c")
-    set(APP_EMBED "web/index.html" "web/keymap.html")
+        "usbkbd.c" "hidmap.c" "ota.c" "setup.c")
+    set(APP_EMBED "web/index.html" "web/keymap.html" "web/setup.html")
 else()
     set(APP_SRCS "main.c" "matrix.c" "ch446q.c" "locks.c" "leds.c" "led_engine.c" "ws2812.c")
     set(APP_EMBED "")

@@ -157,7 +157,7 @@ make flash BUILD=build-dongle
 make monitor
 ```
 
-After that, updates can go over Wi-Fi: `make ota TOKEN=<token>`, the web page's *Firmware*
+After that, updates can go over Wi-Fi: `make ota TOKEN=<key>`, the web page's *Firmware*
 panel, or the latest GitHub release with `update` ([docs/dongle-ota.md](../../docs/dongle-ota.md)).
 
 The console is then the 128D's keyboard: each character typed in `screen` (or pasted) is typed
@@ -245,9 +245,19 @@ worker task, one at a time.
 
 ### Wi-Fi and the web page
 
-The dongle joins your network and serves a page for typing without a terminal.  Set the
-network once from the protocol (the password goes to the dongle only; it keeps it in its own
-flash):
+The dongle joins your network and serves a page for typing without a terminal.
+
+**Setup mode, from a phone.**  A dongle with no network saved starts it by itself; holding PAIR
+(BOOT on the devkit) for 3 seconds starts it any time, and `ctrl-] W` on the console too.  The
+dongle then runs an open network of its own, `C128-Dongle-XXXX`.  Join it and the phone opens
+the setup page (every DNS name answers with the dongle, at 192.168.4.1): pick your network, give
+its password and a password for the dongle (8 characters or more), and *Join*.  The page shows
+the dongle's address once it is on your network.  A join is tried first and saved only once it
+works, so a wrong password leaves the old network in place.  Setup mode ends 10 minutes after it
+starts, or a minute after a join works; its pages answer only on its own network.
+
+Or set the network from the protocol (the password goes to the dongle only; it keeps it in its
+own flash):
 
 ```
 make c128 ARGS='cmd "wifi MyNetwork mypassword"'      # quote a name with spaces: "\"My Net\""
@@ -261,9 +271,12 @@ protocol command.  Behind it, `POST /api/cmd` takes protocol lines in its body a
 one `ok`/`err` line per command as each finishes; `GET /api/status` is the status line, now with
 `wifi=`.  `wifi off` forgets the network.
 
-Everything but the page itself wants the dongle's **token**, made on its first boot: `make c128
-ARGS='cmd token'` shows it (`ctrl-] d` too), and `token new` replaces it.  Open
-`http://c128-dongle.local/#<token>` once and the browser keeps it; otherwise the page asks.
+**Signing in.**  The page asks for the dongle's password and the browser stays signed in.  A
+wrong one waits a second, and five in a row lock sign-in for a minute.  The page's *Access* panel
+changes the password and shows the **key** that MCP and scripts send (`Authorization: Bearer
+<key>`); setting or changing the password makes a new key, which signs out every browser and
+client.  The console shows the key too (`make c128 ARGS='cmd token'`, `ctrl-] d`), and `token
+new` replaces it.  Forgotten the password?  Setup mode sets a new one.
 
 ### MCP: an AI types on the C128
 
@@ -271,7 +284,7 @@ ARGS='cmd token'` shows it (`ctrl-] d` too), and `token new` replaces it.  Open
 talks to the dongle with no computer program in between.  For Claude Code:
 
 ```
-claude mcp add --transport http c128 http://c128-dongle.local/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http c128 http://c128-dongle.local/mcp --header "Authorization: Bearer <key>"
 ```
 
 | Tool | Does |
