@@ -25,7 +25,13 @@ Nothing installs on the host except Docker Desktop and, for flashing, a Python v
 `make build` is the bench rig (a devkit scanning the rev 2.3 board).  `make build-rev3`
 builds for the rev 3 board into `build-rev3/`, and `make build-dongle` the breadboard dongle
 into `build-dongle/` (see [dongle/bench/README.md](../dongle/bench/README.md)); flash either
-with `make flash BUILD=build-rev3` or `BUILD=build-dongle`.
+with `make flash BUILD=build-rev3` or `BUILD=build-dongle`.  The dongle can also update over Wi-Fi
+(`make ota`, [docs/dongle-ota.md](../docs/dongle-ota.md)); its build is the project `c128-dongle`, so
+it writes `build-dongle/c128-dongle.bin`.
+
+Tagging a commit `v*` (say `v0.2.0`) builds the firmware in CI and publishes it as a GitHub
+release (`.github/workflows/firmware-release.yml`): the dongle's app for updates over Wi-Fi, and
+full flash images of the dongle and the rev 3 keyboard for USB.
 
 `make menuconfig` opens ESP-IDF's configuration UI in the container; the settings that
 matter are pinned in `sdkconfig.defaults` so a fresh checkout builds identically.
@@ -74,6 +80,8 @@ runs a scripted press of every button and fails if the console does not report e
 | `tools/c128.py` | the protocol from the Mac (`make c128 ARGS='file game.bas'`): types a listing line by line, waiting for each `ok` |
 | `main/typist.c` | terminal bytes (letters, symbols, escape sequences, UTF-8 £ and π, listing tokens such as `{CLR}` `{RED}` `{CBM-A}` `{3 DOWN}`) to C128 keys and modifiers; no ESP-IDF calls, tested on the host (`test/test_typist.c`) |
 | `sdkconfig.defaults`, `partitions.csv` | ESP32-S3, 8 MB flash, USB Serial/JTAG console, NVS + app + storage partitions |
+| `sdkconfig.dongle`, `partitions-dongle.csv` | the dongle on top: UART console, two app slots and rollback for updates over Wi-Fi |
+| `main/ota.c` | the dongle's updates over Wi-Fi: `POST /api/ota` uploads, the `update` command fetches the latest GitHub release, and a new app is kept only once it is back on Wi-Fi |
 
 ## Console
 

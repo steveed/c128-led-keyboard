@@ -10,6 +10,8 @@
 #   make test         host tests: the LED engine (both boards), the dongle's typist, protocol, USB key map and MCP, with the container's gcc
 #   make menuconfig   ESP-IDF configuration UI
 #   make flash        write bootloader + partitions + app over the devkit's USB port (BUILD=build-dongle for the dongle)
+#   make ota          build the dongle and send it over Wi-Fi: TOKEN=<token> (or C128_TOKEN in the
+#                     environment), DONGLE=<address> (default c128-dongle.local); docs/dongle-ota.md
 #   make monitor      serial console at 115200 (quit: ctrl-a then k)
 #   make c128 ARGS=   drive the dongle's line protocol, e.g. ARGS='file game.bas' (tools/c128.py)
 #   make clean
@@ -19,6 +21,8 @@ BUILD   ?= build
 # the devkit's USB port, else its UART port (the dongle's console in USB host mode)
 PORT    ?= $(firstword $(wildcard /dev/cu.usbmodem*) $(wildcard /dev/cu.usbserial* /dev/cu.wchusbserial*))
 VENV    := .venv
+DONGLE  ?= c128-dongle.local
+TOKEN   ?= $(C128_TOKEN)
 ESPTOOL := $(VENV)/bin/esptool
 # wokwi-cli binary from https://github.com/wokwi/wokwi-cli/releases; needs WOKWI_CLI_TOKEN
 # (wokwi.com/dashboard/ci) in the environment
@@ -69,12 +73,18 @@ $(ESPTOOL):
 	python3 -m venv $(VENV)
 	$(VENV)/bin/pip install --quiet esptool
 
+# The build's own list: bootloader, partition table, the app at its slot, and for the dongle a
+# blank otadata, so it boots the app just written and not an older one in the other slot.
 flash: $(ESPTOOL)
 	@test -n "$(PORT)" || (echo "no /dev/cu.usbmodem* or usbserial* found; plug the devkit in, or pass PORT=" && exit 1)
-	$(ESPTOOL) --chip esp32s3 --port $(PORT) --baud 921600 write-flash \
-	    0x0 $(BUILD)/bootloader/bootloader.bin \
-	    0x8000 $(BUILD)/partition_table/partition-table.bin \
-	    0x10000 $(BUILD)/c128kb.bin
+	@test -f $(BUILD)/flash_args || (echo "no $(BUILD)/flash_args: build first" && exit 1)
+	cd $(BUILD) && $(abspath $(ESPTOOL)) --chip esp32s3 --port $(PORT) --baud 921600 write-flash @flash_args
+
+ota: build-dongle
+	@test -n "$(TOKEN)" || (echo "no token: TOKEN=<token> or C128_TOKEN (ctrl-] d on the console shows it)" && exit 1)
+	@curl -sS --fail-with-body --max-time 180 -H "Authorization: Bearer $(TOKEN)" \
+	    -H "Content-Type: application/octet-stream" --data-binary @build-dongle/c128-dongle.bin \
+	    http://$(DONGLE)/api/ota
 
 monitor:
 	@test -n "$(PORT)" || (echo "no /dev/cu.usbmodem* or usbserial* found" && exit 1)
@@ -88,4 +98,4 @@ c128: $(ESPTOOL)
 keymap:
 	python3 tools/gen_keymap.py
 
-.PHONY: test build build-rev3 build-dongle build-wokwi sim sim-test menuconfig clean flash monitor keymap c128
+.PHONY: test build build-rev3 build-dongle build-wokwi sim sim-test menuconfig clean flash ota monitor keymap c128

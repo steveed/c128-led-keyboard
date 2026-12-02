@@ -56,6 +56,8 @@ void wifi_start(void)
     esp_wifi_set_ps(WIFI_PS_NONE);
 }
 
+bool wifi_up(void) { return ip[0] != 0; }
+
 void wifi_join(const char *ssid, const char *pass)
 {
     wifi_config_t cfg = {0};
