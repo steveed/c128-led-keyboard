@@ -3,11 +3,13 @@
 # Requirements are read in an early pass that doesn't see -DDONGLE, so they're the same for
 # every build; Wi-Fi and the web server are only linked where they're used.
 set(APP_REQUIRES driver esp_driver_rmt esp_driver_usb_serial_jtag esp_driver_uart nvs_flash esp_timer vfs
-    esp_wifi esp_netif esp_event esp_http_server json)
+    esp_wifi esp_netif esp_event esp_http_server json usb)
 if(DONGLE)
-    # Wi-Fi, mDNS (espressif/mdns, main/idf_component.yml) and the web page
-    set(APP_SRCS "dongle.c" "core.c" "typist.c" "proto.c" "ch446q.c" "locks.c" "wifi.c" "web.c" "auth.c" "mcp.c")
-    set(APP_EMBED "web/index.html")
+    # Wi-Fi, mDNS (espressif/mdns, main/idf_component.yml), the web page, and the USB keyboard
+    # (espressif/usb_host_hid)
+    set(APP_SRCS "dongle.c" "core.c" "typist.c" "proto.c" "ch446q.c" "locks.c" "wifi.c" "web.c" "auth.c" "mcp.c"
+        "usbkbd.c" "hidmap.c")
+    set(APP_EMBED "web/index.html" "web/keymap.html")
 else()
     set(APP_SRCS "main.c" "matrix.c" "ch446q.c" "locks.c" "leds.c" "led_engine.c" "ws2812.c")
     set(APP_EMBED "")

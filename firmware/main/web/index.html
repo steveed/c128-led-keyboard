@@ -46,6 +46,11 @@ label { color: var(--muted); font-size: 14px; display: inline-flex; gap: 6px; al
        padding: 8px; height: 150px; overflow: auto; margin: 0; white-space: pre-wrap; word-break: break-word; }
 #log .err { color: var(--err); } #log .warn { color: var(--warn); } #log .sent { color: var(--muted); }
 #progress { font: 13px var(--mono); color: var(--muted); }
+.grid2 { display: grid; grid-template-columns: max-content 1fr; gap: 8px 10px; align-items: center; margin-top: 10px; }
+.grid2 input { width: 100%; }
+#changed { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#changed button { font: 12px var(--mono); padding: 2px 8px; }
+#learn[aria-pressed="true"] { background: var(--warn); border-color: var(--warn); color: var(--accent-fg); }
 </style>
 </head>
 <body>
@@ -105,6 +110,36 @@ label { color: var(--muted); font-size: 14px; display: inline-flex; gap: 6px; al
       <button class="lock" data-lock="4080" aria-pressed="false">40/80</button>
     </div>
     <p class="small">Saved on the dongle. 40/80 takes effect when the C128 is reset.</p>
+  </section>
+
+  <section id="kbd">
+    <h2>USB keyboard · <a href="/keymap">open the keyboard view</a></h2>
+    <div class="row">
+      <button class="lock" data-map="symbolic" aria-pressed="false">Symbolic</button>
+      <button class="lock" data-map="positional" aria-pressed="false">Positional</button>
+      <div class="chips" id="kbdchips"></div>
+    </div>
+    <div class="grid2">
+      <label for="pckey">PC key</label>
+      <div class="row">
+        <input type="text" id="pckey" list="pckeys" autocomplete="off" spellcheck="false" placeholder="f9 · 2 · lalt · kpenter">
+        <button id="learn" aria-pressed="false">Learn</button>
+        <button id="showkey">Show</button>
+      </div>
+      <label for="e0">types</label>
+      <input type="text" id="e0" list="entries" autocomplete="off" spellcheck="false" placeholder="help">
+      <label for="e1">with SHIFT</label>
+      <input type="text" id="e1" list="entries" autocomplete="off" spellcheck="false" placeholder="help">
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="savekey">Save key</button>
+      <button id="defaultkey">Built-in</button>
+      <button id="resetmap" class="stop">Reset whole map</button>
+    </div>
+    <div id="changed"></div>
+    <datalist id="pckeys"></datalist>
+    <datalist id="entries"></datalist>
+    <p class="small"><i>Learn</i> picks the next key you press on the USB keyboard (it still types on the C128). An entry is a C128 key, with <code>shift+</code>, <code>noshift+</code>, <code>ctrl+</code> or <code>cbm+</code> in front to hold or let go of those: <code>noshift+@</code>, <code>shift+f1</code>. Without <code>shift+</code> or <code>noshift+</code> the PC's SHIFT passes through. Also <code>none</code>, <code>restore</code>, <code>runstop-restore</code>, <code>map-toggle</code>, <code>shift-lock</code>, <code>caps-lock</code>, <code>40/80</code>. Each map keeps its own changes, saved on the dongle.</p>
   </section>
 
   <section>
@@ -210,7 +245,7 @@ $('go').onclick = () => {
 };
 
 document.querySelectorAll('button[data-cmd]').forEach(b => b.onclick = () => cmd(b.dataset.cmd));
-document.querySelectorAll('button.lock').forEach(b => b.onclick = () =>
+document.querySelectorAll('button.lock[data-lock]').forEach(b => b.onclick = () =>
   cmd(`lock ${b.dataset.lock} ${b.getAttribute('aria-pressed') === 'true' ? 'off' : 'on'}`));
 $('tokenform').onsubmit = e => {
   e.preventDefault();
@@ -237,7 +272,7 @@ async function status() {
     $('tokenbox').hidden = true;
     const s = await r.text();
     const kv = Object.fromEntries(s.replace(/^ok\s*/, '').split(/\s+/).map(p => p.split('=')));
-    document.querySelectorAll('button.lock').forEach(b => b.setAttribute('aria-pressed', kv[b.dataset.lock] === '1'));
+    document.querySelectorAll('button.lock[data-lock]').forEach(b => b.setAttribute('aria-pressed', kv[b.dataset.lock] === '1'));
     $('chips').innerHTML = '';
     for (const t of [`wifi ${kv.wifi}`, `case ${kv.case}`, `hold ${kv.hold} / gap ${kv.gap} ms`, `${kv.held} held`]) {
       const c = document.createElement('span'); c.textContent = t; $('chips').append(c);
@@ -249,6 +284,88 @@ async function status() {
   }
 }
 status();
+
+// ---- the USB keyboard's map: every change is a "map" protocol line --------------------------
+const ask = line => new Promise(res => { let got = ''; send(line + '\n', s => { if (/^(ok|err)/.test(s)) got = s; }).then(() => res(got)); });
+const words = s => s.replace(/^ok\s*/, '').split(/\s+/).filter(Boolean);
+
+async function kbdStatus() {
+  const r = await ask('map');
+  if (!r.startsWith('ok')) return null;
+  const kv = Object.fromEntries(words(r).map(p => p.split('=')));
+  document.querySelectorAll('button[data-map]').forEach(b => b.setAttribute('aria-pressed', b.dataset.map === kv.map));
+  $('kbdchips').innerHTML = '';
+  for (const t of [kv.keyboard === 'yes' ? 'keyboard connected' : 'no keyboard', `${kv.changed} changed`]) {
+    const c = document.createElement('span'); c.textContent = t; $('kbdchips').append(c);
+  }
+  const ch = await ask('map changed');
+  $('changed').innerHTML = '';
+  for (const item of words(ch)) {
+    const b = document.createElement('button');
+    b.textContent = item.replace('=', ' → ').replace(',', ' / ');
+    b.onclick = () => { $('pckey').value = item.split('=')[0]; showKey(); };
+    $('changed').append(b);
+  }
+  return kv;
+}
+
+async function showKey() {
+  const k = $('pckey').value.trim();
+  if (!k) return;
+  const r = await ask('map ' + k);
+  if (!r.startsWith('ok')) { log(r, 'err'); return; }
+  const w = words(r).filter(x => x !== 'changed');      // key, entry, [shifted]
+  $('e0').value = w[1] || '';
+  $('e1').value = w[2] || '';
+  $('e1').disabled = w.length < 3;                       // a modifier key has one entry
+}
+
+$('showkey').onclick = showKey;
+$('pckey').onchange = showKey;
+$('savekey').onclick = async () => {
+  const k = $('pckey').value.trim(), a = $('e0').value.trim(), b = $('e1').value.trim();
+  if (!k || !a) return;
+  await cmd(`map ${k} ${a}${b && !$('e1').disabled ? ' ' + b : ''}`);
+  showKey(); kbdStatus();
+};
+$('defaultkey').onclick = async () => { const k = $('pckey').value.trim(); if (!k) return; await cmd(`map ${k} default`); showKey(); kbdStatus(); };
+let resetArmed = null;
+$('resetmap').onclick = async () => {
+  if (!resetArmed) {                                     // a second click within 3 s resets
+    $('resetmap').textContent = 'Click again to reset';
+    resetArmed = setTimeout(() => { resetArmed = null; $('resetmap').textContent = 'Reset whole map'; }, 3000);
+    return;
+  }
+  clearTimeout(resetArmed); resetArmed = null; $('resetmap').textContent = 'Reset whole map';
+  await cmd('map reset'); showKey(); kbdStatus();
+};
+document.querySelectorAll('button[data-map]').forEach(b => b.onclick = async () => { await cmd('map ' + b.dataset.map); showKey(); kbdStatus(); });
+
+// Learn: wait for map's last= to change, for up to 20 s
+let learning = false;
+$('learn').onclick = async () => {
+  if (learning) { learning = false; return; }
+  learning = true;
+  $('learn').setAttribute('aria-pressed', 'true'); $('learn').textContent = 'Press a key…';
+  const before = (await kbdStatus())?.last;
+  const until = Date.now() + 20000;
+  while (learning && Date.now() < until) {
+    await new Promise(r => setTimeout(r, 400));
+    const last = (await kbdStatus())?.last;
+    if (last && last !== before && last !== 'none') { $('pckey').value = last; await showKey(); break; }
+  }
+  learning = false;
+  $('learn').setAttribute('aria-pressed', 'false'); $('learn').textContent = 'Learn';
+};
+
+(async () => {
+  if (!(await kbdStatus())) return;
+  const fill = (id, names) => { $(id).innerHTML = ''; for (const n of names) { const o = document.createElement('option'); o.value = n; $(id).append(o); } };
+  fill('pckeys', words(await ask('map pckeys')));
+  const keys = words(await ask('keys')).map(k => k.toLowerCase()).map(k => k === '+' ? 'plus' : k);
+  fill('entries', [...keys, ...keys.map(k => 'noshift+' + k), ...keys.map(k => 'shift+' + k),
+                   'none', 'restore', 'runstop-restore', 'map-toggle', 'shift-lock', 'caps-lock', '40/80']);
+})();
 </script>
 </body>
 </html>

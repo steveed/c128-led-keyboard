@@ -26,6 +26,14 @@
 //                                 wifi "my net" secret); wifi off forgets it
 //   token                         ok and the access token for the web page, /api and /mcp
 //   token new                     make a new one (everything using the old one stops working)
+//   map ...                       the USB keyboard's key map (main/hidmap.h for names and entries):
+//     map                         ok map=symbolic keyboard=yes changed=0 last=f12
+//     map symbolic|positional     use that map (saved; Pause on the keyboard switches too)
+//     map <pckey>                 ok <pckey> <entry> <shifted entry> [changed]
+//     map <pckey> <e> [<shifted>] set it (one entry: both), in the map in use, saved
+//     map <pckey> default         back to the built-in entry;  map reset  the whole map
+//     map changed                 ok and every key that differs: pckey=entry,shifted ...
+//     map pckeys                  ok and every PC key name
 //   raw                           back to raw mode (USB console only)
 //
 // Key names are keymap.h's legends, matched ignoring case, spaces and - / _ (so "clrhome",
@@ -42,6 +50,7 @@
 typedef enum {
     P_EMPTY, P_ERR, P_PING, P_TYPE, P_PRESS, P_HOLD, P_RELEASE, P_RELEASE_ALL, P_LOCK,
     P_RESTORE, P_RUNSTOP_RESTORE, P_CASE, P_SPEED, P_STATUS, P_KEYS, P_RAW, P_WIFI, P_TOKEN, P_CANCEL,
+    P_MAP,
 } proto_cmd_t;
 
 #define PROTO_MAX_KEYS 8
@@ -54,7 +63,7 @@ typedef struct {
     const char *err;                          // P_ERR: why
     uint8_t row[PROTO_MAX_KEYS], col[PROTO_MAX_KEYS];
     int nkeys;                                // P_PRESS, P_HOLD, P_RELEASE
-    char *text;                               // P_TYPE: unescaped, in the line's own buffer
+    char *text;                               // P_TYPE: unescaped, in the line's own buffer; P_MAP: the arguments
     size_t len;
     int lock;                                 // P_LOCK: PROTO_LOCK_*
     bool on;                                  // P_LOCK; P_CASE: true = swap; P_TOKEN: true = new

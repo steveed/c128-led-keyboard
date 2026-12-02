@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C128 dongle · keymap</title>
+<style>
+/* The USB keyboard's map, drawn as two keyboards: the PC's on top, the C128's below.  Keys held
+   on the USB keyboard light on both.  Click a PC key (or press it) to see and change what it
+   types.  Data: GET /api/keymap and /api/kbd; changes are "map" lines POSTed to /api/cmd. */
+:root {
+  --bg: #eef0f4; --panel: #ffffff; --fg: #1b1f2a; --muted: #5d6475; --line: #d6dae3;
+  --accent: #3d5bd9; --accent-fg: #ffffff; --on: #2f8f5b; --warn: #b4541a; --err: #c0392b;
+  --key: #f7f8fa; --key-edge: #c4c9d4; --held: #f2c14e; --plain: #3d5bd9; --shifted: #c2417a;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --body: -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14161c; --panel: #1d2029; --fg: #e3e6ee; --muted: #9aa1b2; --line: #2e3240;
+          --accent: #7f97ff; --accent-fg: #10131c; --on: #5cc28a; --warn: #f0a060; --err: #ff7a6b;
+          --key: #262a35; --key-edge: #3a3f4e; --held: #c99a2e; --plain: #7f97ff; --shifted: #f07ab0; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--body); }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+header a { color: var(--accent); font-size: 14px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 13px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; font: 12px var(--mono); color: var(--muted); }
+.chips span { border: 1px solid var(--line); border-radius: 99px; padding: 1px 9px; }
+.chips .live { color: var(--on); border-color: var(--on); }
+button { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 7px; border: 1px solid var(--line);
+         background: var(--panel); color: var(--fg); cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+button.stop { border-color: var(--err); color: var(--err); }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 7px 7px 0; }
+.seg button[aria-pressed="true"], button.toggle[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+label { color: var(--muted); font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
+.small { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+
+/* keyboards: keys placed in key units, as percentages, so a board scales with the page */
+.kb { position: relative; width: 100%; }
+.kb .k { position: absolute; padding: 0; border-radius: 5px; border: 1px solid var(--key-edge); background: var(--key);
+         box-shadow: 0 2px 0 var(--key-edge); color: var(--fg); overflow: hidden; display: flex; flex-direction: column;
+         justify-content: space-between; align-items: flex-start; text-align: left; line-height: 1.1; }
+.kb .k .l { font: 600 clamp(8px, 1.15vw, 12px) var(--body); padding: 3px 4px 0; white-space: nowrap; }
+.kb .k .s { font: clamp(7px, .95vw, 10.5px) var(--mono); color: var(--muted); padding: 0 4px 3px; white-space: nowrap; }
+.kb .k.changed::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+.kb .k.held { background: var(--held); border-color: var(--held); color: #1b1f2a; }
+.kb .k.held .s { color: #3a3320; }
+.kb .k.sel { outline: 3px solid var(--accent); outline-offset: 1px; z-index: 1; }
+.kb .k.t0 { box-shadow: inset 0 0 0 3px var(--plain); }
+.kb .k.t1 { box-shadow: inset 0 0 0 3px var(--shifted); }
+.kb .k.t0.t1 { box-shadow: inset 0 0 0 3px var(--plain), inset 0 0 0 6px var(--shifted); }
+.kb .k.mod0 { background: color-mix(in srgb, var(--plain) 22%, var(--key)); }
+.kb .k.mod1 { background: color-mix(in srgb, var(--shifted) 22%, var(--key)); }
+.kb .k.dim { opacity: .35; }
+#c128 .k { cursor: pointer; }
+
+/* the editor */
+#editor { display: grid; gap: 12px; }
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 640px) { .slots { grid-template-columns: 1fr; } }
+.slot { border: 2px solid var(--line); border-radius: 9px; padding: 10px; cursor: pointer; display: grid; gap: 8px; background: var(--panel); text-align: left; }
+.slot[aria-pressed="true"].s0 { border-color: var(--plain); }
+.slot[aria-pressed="true"].s1 { border-color: var(--shifted); }
+.slot .name { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.slot .s0c { color: var(--plain); } .slot .s1c { color: var(--shifted); }
+.slot .val { font: 600 18px var(--mono); }
+.slot .was { font: 12px var(--mono); color: var(--muted); }
+#pcname { font: 600 20px var(--mono); }
+#msg { font: 13px var(--mono); min-height: 1.4em; }
+#msg.err { color: var(--err); } #msg.ok { color: var(--on); }
+.legend { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>USB keyboard map</h1>
+    <div class="chips" id="chips"><span>connecting…</span></div>
+    <a href="/">← dongle</a>
+  </header>
+
+  <section>
+    <div class="row" style="justify-content: space-between; margin-bottom: 10px">
+      <h2 style="margin:0">PC keyboard</h2>
+      <div class="row">
+        <div class="seg" id="layouts">
+          <button data-map="symbolic">Symbolic</button>
+          <button data-map="positional">Positional</button>
+        </div>
+        <label><input type="checkbox" id="follow" checked> select the key I press</label>
+      </div>
+    </div>
+    <div class="kb" id="pc"></div>
+  </section>
+
+  <section id="editor">
+    <div class="row" style="justify-content: space-between">
+      <div class="row"><span id="pcname">Pick a key</span><span class="chips" id="pcstate"></span></div>
+      <div class="row">
+        <button class="primary" id="save" disabled>Save</button>
+        <button id="undo" disabled>Undo</button>
+        <button id="builtin" disabled>Built-in</button>
+      </div>
+    </div>
+    <div class="slots">
+      <button class="slot s0" data-slot="0" aria-pressed="true">
+        <span class="name"><span class="legend" style="background:var(--plain)"></span>Types</span>
+        <span class="val" id="v0">–</span><span class="was" id="w0"></span>
+      </button>
+      <button class="slot s1" data-slot="1" aria-pressed="false">
+        <span class="name"><span class="legend" style="background:var(--shifted)"></span>With the PC's SHIFT</span>
+        <span class="val" id="v1">–</span><span class="was" id="w1"></span>
+      </button>
+    </div>
+    <div class="row">
+      <span class="small" style="margin:0">C128 SHIFT</span>
+      <div class="seg" id="shift">
+        <button data-shift="0" title="the PC's SHIFT passes through">as typed</button>
+        <button data-shift="1" title="held, whatever the PC's SHIFT says">held</button>
+        <button data-shift="8" title="let go, whatever the PC's SHIFT says">let go</button>
+      </div>
+      <button class="toggle" id="ctrl" aria-pressed="false">+ CTRL</button>
+      <button class="toggle" id="cbm" aria-pressed="false">+ C=</button>
+      <label><input type="checkbox" id="both"> same for both</label>
+    </div>
+    <div class="row">
+      <span class="small" style="margin:0">or</span>
+      <button data-special="255">nothing</button>
+      <button data-special="224">RESTORE</button>
+      <button data-special="225">RUN/STOP + RESTORE</button>
+      <button data-special="226">switch map</button>
+    </div>
+    <div id="msg" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <div class="row" style="justify-content: space-between; margin-bottom: 10px">
+      <h2 style="margin:0">Commodore 128 · click a key to assign it</h2>
+      <button class="stop" id="reset">Reset whole map</button>
+    </div>
+    <div class="kb" id="c128"></div>
+    <p class="small">Keys lit in yellow are closed right now. A dot marks a PC key changed from the built-in map. Each map (symbolic, positional) keeps its own changes, saved on the dongle.</p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let token = '';
+try { token = localStorage.getItem('c128-token') || ''; } catch (e) {}
+const auth = () => ({Authorization: 'Bearer ' + token});
+
+// ---- layouts: [name, x, y, w, h, label], in key units -----------------------------------------
+function rows(spec) {
+  const keys = [];
+  for (const [y, x0, items, h] of spec) {
+    let x = x0;
+    for (const it of items) {
+      if (typeof it === 'number') { x += it; continue; }            // a gap
+      const [name, w = 1, label, kh = h || 1] = Array.isArray(it) ? it : [it];
+      keys.push({name, x, y, w, h: kh, label: label ?? name});
+      x += w;
+    }
+  }
+  return keys;
+}
+const L = s => s.split(' ');
+const PC = rows([
+  [0, 0, [['esc', 1, 'Esc'], 1, ...L('f1 f2 f3 f4').map(k => [k, 1, k.toUpperCase()]), .5,
+          ...L('f5 f6 f7 f8').map(k => [k, 1, k.toUpperCase()]), .5, ...L('f9 f10 f11 f12').map(k => [k, 1, k.toUpperCase()]), .25,
+          ['printscreen', 1, 'PrtSc'], ['scrolllock', 1, 'ScrLk'], ['pause', 1, 'Pause']]],
+  [1.25, 0, [['grave', 1, '`'], ...L('1 2 3 4 5 6 7 8 9 0'), ['minus', 1, '-'], ['equal', 1, '='], ['backspace', 2, 'Backspace'], .25,
+             ['insert', 1, 'Ins'], ['home', 1, 'Home'], ['pageup', 1, 'PgUp'], .25,
+             ['numlock', 1, 'Num'], ['kpslash', 1, '/'], ['kpstar', 1, '*'], ['kpminus', 1, '-']]],
+  [2.25, 0, [['tab', 1.5, 'Tab'], ...L('q w e r t y u i o p').map(k => [k, 1, k.toUpperCase()]), ['lbracket', 1, '['], ['rbracket', 1, ']'],
+             ['backslash', 1.5, '\\'], .25, ['delete', 1, 'Del'], ['end', 1, 'End'], ['pagedown', 1, 'PgDn'], .25,
+             ['kp7', 1, '7'], ['kp8', 1, '8'], ['kp9', 1, '9'], ['kpplus', 1, '+', 2]]],
+  [3.25, 0, [['capslock', 1.75, 'Caps'], ...L('a s d f g h j k l').map(k => [k, 1, k.toUpperCase()]), ['semicolon', 1, ';'], ['quote', 1, "'"],
+             ['enter', 2.25, 'Enter'], 3.5, ['kp4', 1, '4'], ['kp5', 1, '5'], ['kp6', 1, '6']]],
+  [4.25, 0, [['lshift', 2.25, 'Shift'], ...L('z x c v b n m').map(k => [k, 1, k.toUpperCase()]), ['comma', 1, ','], ['period', 1, '.'],
+             ['slash', 1, '/'], ['rshift', 2.75, 'Shift'], 1.25, ['up', 1, '↑'], 1.25,
+             ['kp1', 1, '1'], ['kp2', 1, '2'], ['kp3', 1, '3'], ['kpenter', 1, 'Enter', 2]]],
+  [5.25, 0, [['lctrl', 1.25, 'Ctrl'], ['lgui', 1.25, 'Win/⌘'], ['lalt', 1.25, 'Alt'], ['space', 6.25, 'Space'], ['ralt', 1.25, 'Alt'],
+             ['rgui', 1.25, 'Win/⌘'], ['menu', 1.25, 'Menu'], ['rctrl', 1.25, 'Ctrl'], .25,
+             ['left', 1, '←'], ['down', 1, '↓'], ['right', 1, '→'], .25, ['kp0', 2, '0'], ['kpdot', 1, '.']]],
+]);
+// the 128's own keyboard, by the legends the dongle's key table uses; RESTORE isn't in the matrix
+const C128 = rows([
+  [0, 0, [['Esc'], ['Tab'], ['Alt'], ['CapsLock', 1, 'Caps Lock'], .5, ['Help'], ['LineFeed', 1, 'Line Feed'], ['40/80'], ['NoScroll', 1, 'No Scroll'], .5,
+          ['Crsr-Up', 1, '↑'], ['Crsr-Down', 1, '↓'], ['Crsr-Left', 1, '←'], ['Crsr-Right', 1, '→'], 1, ['F1', 1, 'F1 F2'], ['F3', 1, 'F3 F4'], ['F5', 1, 'F5 F6'], ['F7', 1, 'F7 F8']]],
+  [1.25, 0, [['LeftArrow', 1, '←'], ...L('1 2 3 4 5 6 7 8 9 0 + - £'), ['Clr/Home', 1, 'Clr Home'], ['Inst/Del', 1, 'Inst Del'], .5,
+             ['Num7', 1, '7'], ['Num8', 1, '8'], ['Num9', 1, '9'], ['Num+', 1, '+']]],
+  [2.25, 0, [['Ctrl', 1.5], ...L('Q W E R T Y U I O P @ *'), ['UpArrow', 1, '↑'], ['RESTORE', 1.5, 'Restore'], .5,
+             ['Num4', 1, '4'], ['Num5', 1, '5'], ['Num6', 1, '6'], ['Num-', 1, '−']]],
+  [3.25, 0, [['Run/Stop', 1, 'Run Stop'], ['ShiftLock', 1, 'Shift Lock'], ...L('A S D F G H J K L : ; ='), ['Return', 2], .5,
+             ['Num1', 1, '1'], ['Num2', 1, '2'], ['Num3', 1, '3'], ['NumEnter', 1, 'Enter', 2]]],
+  [4.25, 0, [['C=', 1], ['L-Shift', 1.5, 'Shift'], ...L('Z X C V B N M , . /'), ['R-Shift', 1.5, 'Shift'], ['Crsr Vert', 1, '↑↓'], ['Crsr Horiz', 1, '←→'], .5,
+             ['Num0', 2, '0'], ['Num.', 1, '.']]],
+  [5.25, 3, [['Space', 9]]],
+]);
+
+function draw(el, keys) {
+  const W = Math.max(...keys.map(k => k.x + k.w)), H = Math.max(...keys.map(k => k.y + k.h));
+  el.style.aspectRatio = `${W} / ${H}`;
+  el.innerHTML = '';
+  const g = .06;                                                 // the gap between keys, in units
+  const out = {};
+  for (const k of keys) {
+    const b = document.createElement('button');
+    b.className = 'k';
+    b.type = 'button';
+    Object.assign(b.style, {left: `${(k.x + g / 2) / W * 100}%`, top: `${(k.y + g / 2) / H * 100}%`,
+                            width: `${(k.w - g) / W * 100}%`, height: `${(k.h - g) / H * 100}%`});
+    b.innerHTML = '<span class="l"></span><span class="s"></span>';
+    b.firstChild.textContent = k.label;
+    b.title = k.name;
+    el.append(b);
+    out[k.name] = b;
+  }
+  return out;
+}
+const pcKeys = draw($('pc'), PC), c128Keys = draw($('c128'), C128);
+
+// ---- the dongle's data ------------------------------------------------------------------------
+const RESTORE = 224, RUNSTOP_RESTORE = 225, MAP_TOGGLE = 226, NONE = 255;
+const SHIFT = 1, CTRL = 2, CBM = 4, NOSHIFT = 8;
+const SPECIAL_NAMES = {[NONE]: 'none', [RESTORE]: 'restore', [RUNSTOP_RESTORE]: 'runstop-restore', [MAP_TOGGLE]: 'map-toggle'};
+let km = null;                 // {layout, byCode: {code: {legend, name}}, byName: {pckey: entry row}}
+let sel = null;                // the PC key being edited: {name, usage, e: [{key,mods},{key,mods}], saved, single}
+let slot = 0;
+
+async function api(path) {
+  const r = await fetch(path, {headers: auth()});
+  if (r.status === 401) throw new Error('token');
+  return r.json();
+}
+async function cmd(line) {
+  const r = await fetch('/api/cmd', {method: 'POST', body: line + '\n', headers: auth()});
+  if (r.status === 401) throw new Error('token');
+  return (await r.text()).trim().split('\n').pop();
+}
+
+const isMod = u => u >= 0xE0 && u <= 0xE7;
+const legendOf = code => code === RESTORE ? 'RESTORE' : km.byCode[code]?.legend;
+function shortText(e) {        // a C128 entry as a key's small second line
+  if (e.key === NONE) return '—';
+  if (e.key === RESTORE) return 'Restore';
+  if (e.key === RUNSTOP_RESTORE) return 'Stop+Rst';
+  if (e.key === MAP_TOGGLE) return 'map ⇄';
+  const k = C128.find(c => c.name === legendOf(e.key));
+  return (e.mods & CTRL ? '^' : '') + (e.mods & CBM ? 'C=' : '') + (e.mods & SHIFT ? '⇧' : '') + (k ? k.label : legendOf(e.key) || '?');
+}
+function entryText(e) {        // the map command's spelling
+  if (SPECIAL_NAMES[e.key]) return SPECIAL_NAMES[e.key];
+  return (e.mods & SHIFT ? 'shift+' : '') + (e.mods & NOSHIFT ? 'noshift+' : '') + (e.mods & CTRL ? 'ctrl+' : '') +
+         (e.mods & CBM ? 'cbm+' : '') + (km.byCode[e.key]?.name ?? 'none');
+}
+const same = (a, b) => a.key === b.key && a.mods === b.mods;
+
+async function load() {
+  const j = await api('/api/keymap');
+  km = {layout: j.layout, byCode: {}, byName: {}, byLegend: {RESTORE: RESTORE}};
+  for (const [legend, code, name] of j.keys) { km.byCode[code] = {legend, name}; km.byLegend[legend] = code; }
+  for (const [u, name, , , k0, m0, k1, m1, changed] of j.map)
+    km.byName[name] = {u, name, e: [{key: k0, mods: m0}, {key: k1, mods: m1}], changed: !!changed};
+  document.querySelectorAll('#layouts button').forEach(b => b.setAttribute('aria-pressed', b.dataset.map === km.layout));
+  for (const k of PC) {
+    const b = pcKeys[k.name], m = km.byName[k.name];
+    b.lastChild.textContent = m ? shortText(m.e[0]) : '';
+    b.classList.toggle('changed', !!m?.changed);
+    b.classList.toggle('dim', !m);
+  }
+  if (sel) select(sel.name, true);
+}
+
+// ---- selecting and editing --------------------------------------------------------------------
+function select(name, keepEdits) {
+  const m = km.byName[name];
+  if (!m) return;
+  if (!(keepEdits && sel && sel.name === name && dirty()))
+    sel = {name, usage: m.u, e: m.e.map(x => ({...x})), single: isMod(m.u)};
+  sel.saved = m.e;
+  sel.changed = m.changed;
+  if (sel.single) slot = 0;
+  $('both').checked = sel.single || same(sel.e[0], sel.e[1]);
+  $('msg').textContent = '';
+  render();
+}
+const dirty = () => sel && (!same(sel.e[0], sel.saved[0]) || (!sel.single && !same(sel.e[1], sel.saved[1])));
+
+function render() {
+  for (const b of Object.values(pcKeys)) b.classList.remove('sel');
+  for (const b of Object.values(c128Keys)) b.classList.remove('t0', 't1', 'mod0', 'mod1');
+  $('save').disabled = $('undo').disabled = !dirty();
+  $('builtin').disabled = !sel;
+  if (!sel) return;
+  pcKeys[sel.name]?.classList.add('sel');
+  const pk = PC.find(k => k.name === sel.name);
+  $('pcname').textContent = pk ? `${pk.label}  (${sel.name})` : sel.name;
+  $('pcstate').innerHTML = '';
+  for (const t of [sel.changed ? 'changed from built-in' : 'built-in', dirty() ? 'not saved' : '']) if (t) {
+    const c = document.createElement('span'); c.textContent = t; $('pcstate').append(c);
+  }
+  document.querySelector('.slot.s1').hidden = sel.single;
+  document.querySelector('.slot.s0 .name').lastChild.textContent = sel.single ? 'Types (a modifier key: one entry)' : 'Types';
+  for (const i of [0, 1]) {
+    $('v' + i).textContent = entryText(sel.e[i]);
+    $('w' + i).textContent = same(sel.e[i], sel.saved[i]) ? '' : 'was ' + entryText(sel.saved[i]);
+    document.querySelector(`.slot.s${i}`).setAttribute('aria-pressed', slot === i);
+    if (sel.single && i === 1) continue;
+    const e = sel.e[i], legend = legendOf(e.key);
+    if (legend && c128Keys[legend]) c128Keys[legend].classList.add('t' + i);
+    if (e.mods & SHIFT) c128Keys['R-Shift'].classList.add('mod' + i);
+    if (e.mods & CTRL) c128Keys['Ctrl'].classList.add('mod' + i);
+    if (e.mods & CBM) c128Keys['C='].classList.add('mod' + i);
+  }
+  const e = sel.e[slot], special = !!SPECIAL_NAMES[e.key];
+  document.querySelectorAll('#shift button').forEach(b =>
+    { b.disabled = special; b.setAttribute('aria-pressed', !special && (e.mods & (SHIFT | NOSHIFT)) === +b.dataset.shift); });
+  for (const [id, bit] of [['ctrl', CTRL], ['cbm', CBM]]) { $(id).disabled = special; $(id).setAttribute('aria-pressed', !!(e.mods & bit)); }
+  $('both').disabled = sel.single;
+}
+
+function change(fn) {          // edit the slot in view, and the other with it when "same for both"
+  if (!sel) return;
+  fn(sel.e[slot]);
+  if ($('both').checked || sel.single) sel.e[1 - slot] = {...sel.e[slot]};
+  render();
+}
+
+document.querySelectorAll('.slot').forEach(b => b.onclick = () => { slot = +b.dataset.slot; render(); });
+$('both').onchange = () => { if ($('both').checked && sel) { sel.e[1 - slot] = {...sel.e[slot]}; render(); } };
+document.querySelectorAll('#shift button').forEach(b => b.onclick = () =>
+  change(e => e.mods = (e.mods & ~(SHIFT | NOSHIFT)) | +b.dataset.shift));
+$('ctrl').onclick = () => change(e => e.mods ^= CTRL);
+$('cbm').onclick = () => change(e => e.mods ^= CBM);
+document.querySelectorAll('button[data-special]').forEach(b => b.onclick = () =>
+  change(e => { e.key = +b.dataset.special; e.mods = 0; }));
+for (const k of C128) c128Keys[k.name].onclick = () => {
+  if (!sel) { say('pick a PC key first (click it, or press it on the USB keyboard)', 'err'); return; }
+  const code = km.byLegend[k.name];
+  if (code === undefined) return;
+  // RESTORE and the locks take no modifiers; a key after one of those starts without any
+  change(e => { if (code >= 0xE0 || e.key >= 0xE0) e.mods = 0; e.key = code; });
+};
+for (const k of PC) pcKeys[k.name].onclick = () => { if (km?.byName[k.name]) select(k.name); };
+
+function say(text, cls) { $('msg').textContent = text; $('msg').className = cls || ''; }
+async function run(line) {
+  try {
+    const r = await cmd(line);
+    say(r, r.startsWith('ok') ? 'ok' : 'err');
+    return r.startsWith('ok');
+  } catch (e) { say(e.message === 'token' ? 'the token is missing: set it on the dongle page' : 'the dongle did not answer', 'err'); }
+}
+$('save').onclick = async () => {
+  if (!sel) return;
+  const line = `map ${sel.name} ${entryText(sel.e[0])}` + (sel.single ? '' : ' ' + entryText(sel.e[1]));
+  if (await run(line)) { sel.saved = sel.e.map(x => ({...x})); await load(); }
+};
+$('undo').onclick = () => { if (sel) { sel.e = sel.saved.map(x => ({...x})); render(); } };
+$('builtin').onclick = async () => { if (sel && await run(`map ${sel.name} default`)) { const n = sel.name; sel = null; await load(); select(n); } };
+document.querySelectorAll('#layouts button').forEach(b => b.onclick = async () => { if (await run('map ' + b.dataset.map)) { sel = null; render(); await load(); } });
+let armed = null;
+$('reset').onclick = async () => {
+  if (!armed) {
+    $('reset').textContent = `Click again to reset the ${km?.layout} map`;
+    armed = setTimeout(() => { armed = null; $('reset').textContent = 'Reset whole map'; }, 3000);
+    return;
+  }
+  clearTimeout(armed); armed = null; $('reset').textContent = 'Reset whole map';
+  if (await run('map reset')) { const n = sel?.name; sel = null; await load(); if (n) select(n); }
+};
+
+// ---- live: what the USB keyboard holds; pushed over /api/live, or polled if that fails ----------
+let prevHeld = new Set(), loading = false;
+async function show(s) {
+  const held = new Set(s.held);
+  for (let i = 0; i < 8; i++) if (s.mods & (1 << i)) held.add(0xE0 + i);
+  for (const m of Object.values(km?.byName || {})) pcKeys[m.name]?.classList.toggle('held', held.has(m.u));
+  const closed = new Set();
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 16; c++) if (s.m[r] & (1 << c)) closed.add(r << 4 | c);
+  for (const k of C128) c128Keys[k.name].classList.toggle('held', closed.has(km?.byLegend[k.name]));
+  if ($('follow').checked && km) {
+    const fresh = [...held].filter(u => !prevHeld.has(u));
+    const pick = fresh.length ? Object.values(km.byName).find(m => m.u === fresh[fresh.length - 1]) : null;
+    if (pick && pick.name !== sel?.name && !dirty()) select(pick.name);
+  }
+  prevHeld = held;
+  chips(s.kbd);
+  // Pause on the keyboard switches maps: notice and redraw
+  if (km && s.layout && s.layout !== km.layout && !loading) { loading = true; try { await load(); } finally { loading = false; } }
+}
+let liveMode = 'connecting', kbdOn = 0;
+function chips(kbd) {
+  if (kbd !== undefined) kbdOn = kbd;
+  $('chips').innerHTML = '';
+  for (const [t, cls] of [[kbdOn ? 'keyboard connected' : 'no keyboard', kbdOn ? 'live' : ''], [`${km?.layout} map`],
+                          [`${Object.values(km?.byName || {}).filter(m => m.changed).length} changed`], [liveMode, liveMode === 'live' ? 'live' : '']]) {
+    const c = document.createElement('span'); c.textContent = t; if (cls) c.className = cls; $('chips').append(c);
+  }
+}
+function live() {
+  let opened = false;
+  const ws = new WebSocket(`ws://${location.host}/api/live`);
+  ws.onopen = () => { opened = true; ws.send(token); liveMode = 'live'; chips(); };
+  ws.onmessage = e => show(JSON.parse(e.data));
+  ws.onclose = () => {
+    if (!opened) { liveMode = 'polling'; chips(); poll(); return; }   // no WebSocket here: poll instead
+    liveMode = 'reconnecting'; chips();
+    setTimeout(live, 1000);
+  };
+}
+async function poll() {
+  if (!document.hidden) {
+    try { await show(await api('/api/kbd')); }
+    catch (e) { $('chips').innerHTML = e.message === 'token' ? '<span>token needed: open the dongle page first</span>' : '<span>not answering</span>'; }
+  }
+  setTimeout(poll, 150);
+}
+
+load().then(() => { chips(); live(); }).catch(e => {
+  $('chips').innerHTML = e.message === 'token' ? '<span>token needed: open the dongle page first</span>' : '<span>not answering</span>';
+});
+</script>
+</body>
+</html>

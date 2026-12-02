@@ -137,6 +137,8 @@ int main(void)
     CHECK(parse("token")->cmd == P_TOKEN && !p.on, "token");
     CHECK(parse("token new")->cmd == P_TOKEN && p.on, "token new");
     CHECK(parse("token old")->cmd == P_ERR, "token old");
+    CHECK(parse("map")->cmd == P_MAP && strcmp(p.text, "") == 0, "map");
+    CHECK(parse("MAP  F9 Help ")->cmd == P_MAP && strcmp(p.text, "F9 Help") == 0, "map f9 help: \"%s\"", p.text);
     printf("proto: %s\n", failures ? "FAILED" : "ok");
     return failures ? 1 : 0;
 }

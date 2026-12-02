@@ -63,9 +63,12 @@ runs a scripted press of every button and fails if the console does not report e
 | `main/dongle.c` | the breadboard dongle's app instead of `main.c` (`make build-dongle`): the USB console, raw keys and `ctrl-]` commands, and the line protocol's transport |
 | `main/wifi.c` | the dongle's Wi-Fi: joins the network saved with the protocol's `wifi` command, as `c128-dongle.local` (espressif/mdns from the component registry, `main/idf_component.yml`) |
 | `main/web.c`, `main/web/index.html` | the dongle's web page and `POST /api/cmd` (protocol lines in, `ok`/`err` lines streamed back) |
+| `main/web/keymap.html` | `/keymap`: the USB keyboard's map drawn as both keyboards, from `GET /api/keymap`; live keys pushed on the `/api/live` WebSocket (`/api/kbd` to poll) |
 | `main/mcp.c` | MCP for the dongle (`POST /mcp`): JSON-RPC, nine tools onto the core; no ESP-IDF calls, tested on the host with ESP-IDF's cJSON (`test/test_mcp.c`) |
 | `main/auth.c` | the dongle's token for the web page, `/api` and `/mcp`, made on first boot and kept in NVS |
 | `main/core.c` | the dongle's command core: typing, keys held, locks, RESTORE and the typing settings, behind one lock so the console and (next) the web page and MCP never interleave keys |
+| `main/usbkbd.c` | the dongle's USB keyboard (`ctrl-] U`, host mode): the USB host stack with hub support and Espressif's HID host driver (espressif/usb_host_hid), boot protocol |
+| `main/hidmap.c` | the USB keyboard's maps (symbolic, positional) and the engine that turns each report into crosspoints; no ESP-IDF calls, tested on the host (`test/test_hidmap.c`) |
 | `main/proto.c` | the dongle's line protocol for programs (`ctrl-] p`): one command per line, `ok`/`err` replies; no ESP-IDF calls, tested on the host (`test/test_proto.c`) |
 | `tools/ultimate_mcp.py` | an MCP server for an Ultimate-II+ / II+L / Ultimate 64 (REST API): run PRGs, mount disks, reset, and `read_screen` to see the 40-column screen; standard library only, `--selftest` |
 | `tools/c128.py` | the protocol from the Mac (`make c128 ARGS='file game.bas'`): types a listing line by line, waiting for each `ok` |

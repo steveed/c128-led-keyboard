@@ -12,7 +12,12 @@
 //   u  swap case (capitals type without SHIFT, for listings written in capitals)
 //   T  type the test line      + / -  slower / faster typing
 //   p  switch to the line protocol for programs (main/proto.h); its "raw" command comes back
+//   U  USB host mode on / off (saved; restarts): a USB keyboard types on the C128 (main/usbkbd.h)
+//   M  the USB keyboard's map: symbolic / positional (saved; Pause on the keyboard does it too)
 // ctrl-X (in either mode) stops whatever is typing and drops the input waiting behind it.
+//
+// The console is on UART0 (the devkit's UART port, 115200) always, and on the S3's own USB port
+// in device mode (the default).  In host mode that USB port belongs to the keyboard.
 #include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
@@ -20,6 +25,11 @@
 #include "freertos/task.h"
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
+#include "driver/uart.h"
+#include "driver/uart_vfs.h"
+#include "esp_system.h"
+#include "nvs.h"
+#include "nvs_flash.h"
 #include "esp_log.h"
 #include "ch446q.h"
 #include "core.h"
@@ -27,6 +37,7 @@
 #include "auth.h"
 #include "wifi.h"
 #include "typist.h"
+#include "usbkbd.h"
 
 static const char *TAG = "dongle";
 
@@ -40,6 +51,27 @@ static const char *TAG = "dongle";
 static QueueHandle_t bytes;
 static typist_t typer;        // raw mode's typist; its swap_case follows the core's
 static uint8_t next_mods;     // ctrl-] k / c: C= / CTRL with the next key
+static bool usb_host;         // the USB port is a keyboard's, not the console's (saved)
+
+static void save_usb_host(bool on)
+{
+    nvs_handle_t h;
+    if (nvs_open("dongle", NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_set_u8(h, "usbhost", on);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static bool load_usb_host(void)
+{
+    nvs_handle_t h;
+    uint8_t v = 0;
+    if (nvs_open("dongle", NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, "usbhost", &v);
+        nvs_close(h);
+    }
+    return v;
+}
 
 // the line protocol (ctrl-] p)
 static bool proto_on;
@@ -80,12 +112,14 @@ static void command(uint8_t c)
     int h, g;
     switch (c) {
     case '?': case 'h':
-        printf("ctrl-] then: ? d x S C 8 R r k c u T + - p  (type anything else straight to the C128)\n");
+        printf("ctrl-] then: ? d x S C 8 R r k c u T + - p U M  (type anything else straight to the C128)\n");
         break;
     case 'd': {
         char s[120];
         core_status(s, sizeof s);
-        printf("%s restore=%d token=%s\n", s, restore_pressed(), auth_token());
+        printf("%s restore=%d token=%s usb=%s", s, restore_pressed(), auth_token(), usb_host ? "host" : "device");
+        if (usb_host) printf(" keyboard=%s map=%s", usbkbd_connected() ? "yes" : "no", hidmap_layout_name(usbkbd_layout()));
+        printf("\n");
         break;
     }
     case 'x': core_release_all(); printf("every key released\n"); break;
@@ -119,6 +153,18 @@ static void command(uint8_t c)
         printf("hold %d ms, gap %d ms\n", h, g);
         break;
     case 'p': proto_start(); break;
+    case 'U':
+        save_usb_host(!usb_host);
+        printf("USB %s mode: restarting%s\n", usb_host ? "device" : "host",
+               usb_host ? "" : "; the console is on the UART port from now on (ctrl-] U there to undo)");
+        fflush(stdout);
+        vTaskDelay(pdMS_TO_TICKS(200));
+        esp_restart();
+        break;
+    case 'M':
+        usbkbd_set_layout(usbkbd_layout() == HM_SYMBOLIC ? HM_POSITIONAL : HM_SYMBOLIC);
+        printf("USB keyboard map: %s\n", hidmap_layout_name(usbkbd_layout()));
+        break;
     default: printf("no command '%c' (ctrl-] ? for the list)\n", c); break;
     }
 }
@@ -171,13 +217,17 @@ static void proto_byte(uint8_t b)
 #define CANCEL_BYTE 0x18
 #define CANCEL_QUIET_MS 300
 
+static int read_uart(uint8_t *b) { return uart_read_bytes(UART_NUM_0, b, 1, portMAX_DELAY); }
+static int read_usb(uint8_t *b) { return usb_serial_jtag_read_bytes(b, 1, portMAX_DELAY); }
+
+// one per way in: arg is its read function
 static void console_task(void *arg)
 {
+    int (*read)(uint8_t *) = arg;
     TickType_t dropping_until = 0;
     for (;;) {
-        int ch = getchar();
-        if (ch < 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
-        uint8_t b = (uint8_t)ch;
+        uint8_t b;
+        if (read(&b) != 1) continue;
         TickType_t now = xTaskGetTickCount();
         if (b == CANCEL_BYTE) {
             core_cancel();
@@ -218,20 +268,30 @@ static void typer_task(void *arg)
 
 void app_main(void)
 {
-    usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
-    cfg.rx_buffer_size = RX_BUFFER;
-    usb_serial_jtag_driver_install(&cfg);
-    usb_serial_jtag_vfs_use_driver();
+    esp_err_t err = nvs_flash_init();          // locks_init() erases a full or old store
+    usb_host = err == ESP_OK && load_usb_host();
+    // output goes to both (UART0 the primary console, USB the secondary: sdkconfig.dongle)
+    uart_driver_install(UART_NUM_0, RX_BUFFER, 0, 0, NULL, 0);
+    uart_vfs_dev_use_driver(UART_NUM_0);
+    if (!usb_host) {
+        usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+        cfg.rx_buffer_size = RX_BUFFER;
+        usb_serial_jtag_driver_install(&cfg);
+        usb_serial_jtag_vfs_use_driver();
+    }
 
-    ESP_LOGI(TAG, "breadboard dongle: type here, ctrl-] ? for commands");
+    ESP_LOGI(TAG, "breadboard dongle: type here, ctrl-] ? for commands; USB %s mode", usb_host ? "host" : "device");
     ch446q_init();          // everything open first
     locks_init();           // then the saved lock state
     auth_init();            // the web page's and MCP's token, made on first boot
     core_init();
+    usbkbd_init();          // the USB keyboard's maps, editable in either mode
     wifi_start();           // joins the saved network, if any; the web page follows
+    if (usb_host) usbkbd_start();
 
     typist_init(&typer);
     bytes = xQueueCreate(QUEUE_LEN, 1);
     xTaskCreate(typer_task, "typer", 6144, NULL, 10, NULL);
-    xTaskCreate(console_task, "console", 4096, NULL, 5, NULL);
+    xTaskCreate(console_task, "console_uart", 4096, read_uart, 5, NULL);
+    if (!usb_host) xTaskCreate(console_task, "console_usb", 4096, read_usb, 5, NULL);
 }
