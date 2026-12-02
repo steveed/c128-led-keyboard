@@ -304,6 +304,51 @@ server's instructions tell it to ask you.
 The character map is tested on the host: `make test` runs `test/test_typist.c`, which checks it
 against the C128's matrix, and `test/test_proto.c` for the protocol's parsing and key names.
 
+### A USB keyboard
+
+The devkit can host a USB keyboard that types live on the C128: `ctrl-] U` on the console
+switches the S3's USB port to host mode (saved; it restarts).  The port then belongs to the
+keyboard, so the console is on the **UART port** (`make monitor`, and `make flash`, find it when
+the USB port isn't plugged into the Mac).  `ctrl-] U` again goes back.
+
+```
+Mac ──USB──► devkit UART port (console, flashing, power)
+devkit USB port ──OTG adapter──► powered hub ──► USB keyboard
+               ▲
+devkit 5V pin ─┘ jumper to the OTG adapter's VBUS
+```
+
+The devkit's USB port gives no 5 V, and a hub waits for 5 V on its upstream cable before it
+switches on, so jumper the devkit's **5V** pin (J1 pin 21) to VBUS of the OTG adapter (USB-A
+pin 1, an outer pin: meter it).  The hub's own supply powers the keyboard; the dongle board
+switches 5 V to its USB-A itself.
+
+The keyboard types what its keys say (the **symbolic** map): shift-2 is @, shift-' is ", \\ is £.
+**Pause** (or `ctrl-] M`) switches to the **positional** map, the C128 key in the same place with
+SHIFT passed through, for games and C= graphics; the choice is saved.  The other keys, in both:
+
+| PC | C128 | PC | C128 |
+|---|---|---|---|
+| Esc | RUN/STOP | F1-F8 | F1-F7, the even ones with SHIFT |
+| F9 | ESC | F10 | HELP |
+| F11 | RUN/STOP + RESTORE | F12 | RESTORE |
+| Backspace, Delete | INST/DEL | Insert | SHIFT + INST/DEL |
+| Home | CLR/HOME | End | SHIFT + CLR/HOME |
+| Page Down | LINE FEED | arrows | the cursor keys |
+| Caps Lock | CAPS LOCK | Scroll Lock | NO SCROLL |
+| Print Screen | 40/80 (saved) | ` ~ | left arrow |
+| Ctrl | CTRL | Windows / Command | C= |
+| Alt | ALT | keypad | the C128's keypad |
+
+Both maps are tables in `main/hidmap.c` (one entry per key, unshifted and shifted, each a C128
+key and whether it wants SHIFT), checked by `test/test_hidmap.c`.
+
+**Remapping.** The web page's *USB keyboard* panel changes any key: *Learn* picks the next key
+pressed on the USB keyboard (or type its name), then give what it types without and with SHIFT
+and *Save key*.  The protocol's `map` command does the same (`main/proto.h`): `map f9 help`,
+`map 2 noshift+2 noshift+@`, `map f9 default`, `map changed`, `map reset`.  Each map keeps its
+own changes, saved on the dongle; the maps can be edited in either USB mode.
+
 ## Tests
 
 Do them in order; each one rules out something the next would hide.  Record the results in the

@@ -9,6 +9,7 @@
 #include "locks.h"
 #include "auth.h"
 #include "wifi.h"
+#include "usbkbd.h"
 
 // Each key is held across at least two of the KERNAL's 60 Hz scans and released for at least
 // one, so repeated letters ("ll") register twice.  About 14 keys a second at the defaults,
@@ -304,6 +305,7 @@ proto_cmd_t core_exec(char *line, core_out_fn out, void *ctx)
     case P_RUNSTOP_RESTORE: core_runstop_restore(); out_line(out, ctx, "ok"); break;
     case P_CASE: swap_case = p.on; out_line(out, ctx, "ok"); break;
     case P_SPEED: core_set_speed(p.hold_ms, p.gap_ms); out_line(out, ctx, "ok"); break;
+    case P_MAP: usbkbd_command(p.text, out, ctx); break;
     case P_TOKEN:
         if (p.on) auth_regenerate();
         out_line(out, ctx, "ok %s", auth_token());

@@ -216,6 +216,11 @@ void proto_parse(char *line, proto_t *p)
         }
         p->ssid = ssid;
         p->pass = pass;
+    } else if (word_is(line, "map")) {
+        while (*arg == ' ') arg++;
+        p->text = arg;
+        p->len = strlen(arg);
+        p->cmd = P_MAP;
     } else if (word_is(line, "speed")) {
         char *end;
         long h = strtol(arg, &end, 10), g = strtol(end, &end, 10);

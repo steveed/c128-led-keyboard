@@ -22,3 +22,7 @@ CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 # 1 kHz scheduler tick: the scan task sleeps 1 ms per pass, which is 0 ticks at the
 # 100 Hz default and trips an assert inside vTaskDelayUntil (found in the simulator).
 CONFIG_FREERTOS_HZ=1000
+
+# the dongle's USB keyboard can sit behind a hub (a powered one on the devkit, whose USB port
+# gives no 5 V)
+CONFIG_USB_HOST_HUBS_SUPPORTED=y
