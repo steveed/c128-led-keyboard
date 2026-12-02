@@ -63,6 +63,7 @@ runs a scripted press of every button and fails if the console does not report e
 | `main/dongle.c` | the breadboard dongle's app instead of `main.c` (`make build-dongle`): the USB console, raw keys and `ctrl-]` commands, and the line protocol's transport |
 | `main/wifi.c` | the dongle's Wi-Fi: joins the network saved with the protocol's `wifi` command, as `c128-dongle.local` (espressif/mdns from the component registry, `main/idf_component.yml`) |
 | `main/web.c`, `main/web/index.html` | the dongle's web page and `POST /api/cmd` (protocol lines in, `ok`/`err` lines streamed back) |
+| `main/web/keymap.html` | `/keymap`: the USB keyboard's map drawn as both keyboards, from `GET /api/keymap`; live keys pushed on the `/api/live` WebSocket (`/api/kbd` to poll) |
 | `main/mcp.c` | MCP for the dongle (`POST /mcp`): JSON-RPC, nine tools onto the core; no ESP-IDF calls, tested on the host with ESP-IDF's cJSON (`test/test_mcp.c`) |
 | `main/auth.c` | the dongle's token for the web page, `/api` and `/mcp`, made on first boot and kept in NVS |
 | `main/core.c` | the dongle's command core: typing, keys held, locks, RESTORE and the typing settings, behind one lock so the console and (next) the web page and MCP never interleave keys |

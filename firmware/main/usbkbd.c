@@ -23,6 +23,7 @@ static hm_layout_t layout;
 static hidmap_t engine;
 static uint16_t applied[8];          // the crosspoints the keyboard has closed
 static int keyboards;                // open now
+static void (*changed)(void);        // the web server's live view
 
 // what reaches the keyboard task: a device arriving, or a report (or a keyboard gone: len 0)
 typedef struct {
@@ -89,6 +90,7 @@ static void apply(const uint16_t want[8])
             if ((want[r] & ~applied[r]) & (1u << c)) ch446q_set(r, c, true);
     memcpy(applied, want, sizeof applied);
     core_unlock();
+    if (changed) changed();
 }
 
 static void run_action(const hm_action_t *a)
@@ -105,7 +107,20 @@ static void run_action(const hm_action_t *a)
 }
 
 hm_layout_t usbkbd_layout(void) { return layout; }
+const hm_map_t *usbkbd_map(bool builtin) { return builtin ? &defaults[layout] : &maps[layout]; }
+
+// read from the web server's task while the keyboard task writes: a torn read only shows a
+// stale key for one poll
+void usbkbd_live(uint8_t held[HM_MAX_HELD], int *n, uint8_t *modifiers, uint16_t matrix[8], uint8_t *last)
+{
+    *n = engine.n;
+    memcpy(held, engine.usage, sizeof engine.usage);
+    *modifiers = engine.modifiers;
+    memcpy(matrix, applied, sizeof applied);
+    *last = engine.last;
+}
 bool usbkbd_connected(void) { return keyboards > 0; }
+void usbkbd_on_change(void (*fn)(void)) { changed = fn; }
 
 void usbkbd_set_layout(hm_layout_t which)
 {
@@ -113,6 +128,7 @@ void usbkbd_set_layout(hm_layout_t which)
     layout = which;
     engine.map = &maps[which];        // keys held keep the entries they went down with
     save_layout();
+    if (changed) changed();
     ESP_LOGI(TAG, "%s map", hidmap_layout_name(which));
 }
 

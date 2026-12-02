@@ -1,4 +1,5 @@
 #include "web.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
@@ -8,12 +9,16 @@
 #include "esp_log.h"
 #include "auth.h"
 #include "core.h"
+#include "keymap.h"
 #include "mcp.h"
+#include "usbkbd.h"
 
 static const char *TAG = "web";
 
 extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char index_html_end[] asm("_binary_index_html_end");
+extern const char keymap_html_start[] asm("_binary_keymap_html_start");
+extern const char keymap_html_end[] asm("_binary_keymap_html_end");
 
 // The server has one task, so a request that types would leave it deaf until the typing ended,
 // cancel included.  Requests that type go to a worker instead (httpd's async handlers keep the
@@ -38,6 +43,13 @@ static esp_err_t page(httpd_req_t *req)
     httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
     // EMBED_TXTFILES adds a NUL, which the page doesn't want
     return httpd_resp_send(req, index_html_start, index_html_end - index_html_start - 1);
+}
+
+static esp_err_t keymap_page(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    return httpd_resp_send(req, keymap_html_start, keymap_html_end - keymap_html_start - 1);
 }
 
 // every route but the page wants "Authorization: Bearer <token>"; false = 401 already sent
@@ -97,6 +109,132 @@ static esp_err_t cancel(httpd_req_t *req)
     httpd_resp_set_type(req, "text/plain");
     if (queued && strstr(reply, "nothing")) strlcpy(reply, "ok cancelled", sizeof reply);
     return httpd_resp_sendstr(req, reply);
+}
+
+// ---- the keymap page's data --------------------------------------------------------------------
+
+// GET /api/keymap: the map in use, every named PC key, and the C128's keys
+//   {"layout":"symbolic","keys":[["Esc",9,"esc"],...],"map":[[usage,"name","entry","shifted",key,mods,key,mods,changed],...]}
+// keys: each C128 key's legend, code and name in an entry.  Legends hold no quote or backslash.
+static esp_err_t keymap_json(httpd_req_t *req)
+{
+    if (!authorized(req)) return ESP_OK;
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    char buf[256];
+    snprintf(buf, sizeof buf, "{\"layout\":\"%s\",\"keys\":[", hidmap_layout_name(usbkbd_layout()));
+    httpd_resp_sendstr_chunk(req, buf);
+    bool first = true;
+    for (int r = 0; r < MATRIX_ROWS; r++)
+        for (int c = 0; c < MATRIX_COLS; c++) {
+            if (!KEY_NAMES[r][c] || KEY_HOST[r][c] == HOST_NONE) continue;
+            char name[32];
+            hidmap_format((hm_entry_t){KEY_HOST[r][c], 0}, name, sizeof name);
+            snprintf(buf, sizeof buf, "%s[\"%s\",%d,\"%s\"]", first ? "" : ",", KEY_NAMES[r][c], KEY_HOST[r][c], name);
+            httpd_resp_sendstr_chunk(req, buf);
+            first = false;
+        }
+    httpd_resp_sendstr_chunk(req, "],\"map\":[");
+    const hm_map_t *m = usbkbd_map(false), *d = usbkbd_map(true);
+    first = true;
+    for (int u = HM_FIRST_NAMED; u <= HM_LAST_NAMED; u++) {
+        const char *name = hidmap_usage_name(u);
+        if (!name) continue;
+        char a[40], b[40];
+        hm_entry_t e0 = m->e[u][0], e1 = m->e[u][1];
+        hidmap_format(e0, a, sizeof a);
+        hidmap_format(e1, b, sizeof b);
+        bool changed = memcmp(m->e[u], d->e[u], sizeof m->e[u]) != 0;
+        snprintf(buf, sizeof buf, "%s[%d,\"%s\",\"%s\",\"%s\",%d,%d,%d,%d,%d]", first ? "" : ",", u, name, a, b,
+                 e0.key, e0.mods, e1.key, e1.mods, changed);
+        httpd_resp_sendstr_chunk(req, buf);
+        first = false;
+    }
+    httpd_resp_sendstr_chunk(req, "]}");
+    return httpd_resp_sendstr_chunk(req, NULL);
+}
+
+// What the USB keyboard holds now: GET /api/kbd, and pushed on /api/live
+//   {"kbd":1,"layout":"symbolic","held":[4,31],"mods":2,"m":[0,0,...],"last":31}
+static void kbd_state(char *buf, size_t size)
+{
+    uint8_t held[HM_MAX_HELD], mods, last;
+    uint16_t m[8];
+    int n;
+    usbkbd_live(held, &n, &mods, m, &last);
+    size_t l = (size_t)snprintf(buf, size, "{\"kbd\":%d,\"layout\":\"%s\",\"held\":[", usbkbd_connected(),
+                                hidmap_layout_name(usbkbd_layout()));
+    for (int i = 0; i < n; i++) l += (size_t)snprintf(buf + l, size - l, "%s%d", i ? "," : "", held[i]);
+    l += (size_t)snprintf(buf + l, size - l, "],\"mods\":%d,\"m\":[", mods);
+    for (int i = 0; i < 8; i++) l += (size_t)snprintf(buf + l, size - l, "%s%d", i ? "," : "", m[i]);
+    snprintf(buf + l, size - l, "],\"last\":%d}", last);
+}
+
+static esp_err_t kbd_json(httpd_req_t *req)
+{
+    if (!authorized(req)) return ESP_OK;
+    char buf[200];
+    kbd_state(buf, sizeof buf);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    return httpd_resp_sendstr(req, buf);
+}
+
+// /api/live: a WebSocket the keymap page keeps open.  A browser can't put a header on one, so
+// the first message is the token; after that the dongle sends kbd_state each time the keyboard
+// changes.  Changes arrive on the keyboard's task and are sent from the server's own (httpd's
+// work queue), one send pending at a time: a burst collapses into the latest state.
+static httpd_handle_t server;
+#define MAX_LIVE 4
+static int live_fd[MAX_LIVE];            // 0 = free
+static volatile bool live_pending;
+
+static void live_send(int fd)
+{
+    char buf[200];
+    kbd_state(buf, sizeof buf);
+    httpd_ws_frame_t f = {.type = HTTPD_WS_TYPE_TEXT, .payload = (uint8_t *)buf, .len = strlen(buf), .final = true};
+    httpd_ws_send_frame_async(server, fd, &f);
+}
+
+static void live_push(void *arg)
+{
+    live_pending = false;
+    for (int i = 0; i < MAX_LIVE; i++) {
+        if (!live_fd[i]) continue;
+        if (httpd_ws_get_fd_info(server, live_fd[i]) != HTTPD_WS_CLIENT_WEBSOCKET) { live_fd[i] = 0; continue; }
+        live_send(live_fd[i]);
+    }
+}
+
+static void live_changed(void)
+{
+    if (!server || live_pending) return;
+    live_pending = true;
+    if (httpd_queue_work(server, live_push, NULL) != ESP_OK) live_pending = false;
+}
+
+static esp_err_t live(httpd_req_t *req)
+{
+    if (req->method == HTTP_GET) return ESP_OK;          // the handshake
+    uint8_t buf[64];
+    httpd_ws_frame_t f = {.payload = buf};
+    if (httpd_ws_recv_frame(req, &f, 0) != ESP_OK) return ESP_FAIL;
+    if (f.len >= sizeof buf - 8) return ESP_FAIL;
+    if (httpd_ws_recv_frame(req, &f, f.len) != ESP_OK) return ESP_FAIL;
+    if (f.type != HTTPD_WS_TYPE_TEXT) return ESP_OK;
+    char hdr[48];
+    snprintf(hdr, sizeof hdr, "Bearer %.*s", (int)f.len, (char *)buf);
+    if (!auth_check(hdr)) return ESP_FAIL;               // closes it
+    int fd = httpd_req_to_sockfd(req), slot = -1;
+    for (int i = 0; i < MAX_LIVE; i++) {
+        if (live_fd[i] == fd) { slot = i; break; }
+        if (slot < 0 && (!live_fd[i] || httpd_ws_get_fd_info(server, live_fd[i]) != HTTPD_WS_CLIENT_WEBSOCKET)) slot = i;
+    }
+    if (slot < 0) return ESP_FAIL;                       // too many open
+    live_fd[slot] = fd;
+    live_send(fd);
+    return ESP_OK;
 }
 
 // a job for the worker; answers busy if the queue is full
@@ -228,14 +366,18 @@ void web_start(void)
     cfg.recv_wait_timeout = 30;
     cfg.send_wait_timeout = 30;
     cfg.max_open_sockets = 7;
+    cfg.max_uri_handlers = 12;                 // the default 8 is one short
     cfg.lru_purge_enable = true;               // a client that went away doesn't hold a socket
-    httpd_handle_t server;
     if (httpd_start(&server, &cfg) != ESP_OK) {
         ESP_LOGE(TAG, "no web server");
         return;
     }
     static const httpd_uri_t uris[] = {
         {.uri = "/", .method = HTTP_GET, .handler = page},
+        {.uri = "/keymap", .method = HTTP_GET, .handler = keymap_page},
+        {.uri = "/api/keymap", .method = HTTP_GET, .handler = keymap_json},
+        {.uri = "/api/kbd", .method = HTTP_GET, .handler = kbd_json},
+        {.uri = "/api/live", .method = HTTP_GET, .handler = live, .is_websocket = true},
         {.uri = "/api/status", .method = HTTP_GET, .handler = status},
         {.uri = "/api/cmd", .method = HTTP_POST, .handler = cmd},
         {.uri = "/api/cancel", .method = HTTP_POST, .handler = cancel},
@@ -243,5 +385,6 @@ void web_start(void)
         {.uri = "/mcp", .method = HTTP_GET, .handler = mcp_get},
     };
     for (unsigned i = 0; i < sizeof uris / sizeof uris[0]; i++) httpd_register_uri_handler(server, &uris[i]);
+    usbkbd_on_change(live_changed);
     ESP_LOGI(TAG, "listening on port 80");
 }

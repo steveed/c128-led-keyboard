@@ -343,9 +343,10 @@ SHIFT passed through, for games and C= graphics; the choice is saved.  The other
 Both maps are tables in `main/hidmap.c` (one entry per key, unshifted and shifted, each a C128
 key and whether it wants SHIFT), checked by `test/test_hidmap.c`.
 
-**Remapping.** The web page's *USB keyboard* panel changes any key: *Learn* picks the next key
-pressed on the USB keyboard (or type its name), then give what it types without and with SHIFT
-and *Save key*.  The protocol's `map` command does the same (`main/proto.h`): `map f9 help`,
+**Remapping.** `http://c128-dongle.local/keymap` draws both keyboards: keys held on the USB
+keyboard light on each, live, and clicking (or pressing) a PC key shows what it types; click a
+C128 key to change it, set SHIFT, CTRL and C=, and *Save*.  The main page's *USB keyboard*
+panel does the same by name.  The protocol's `map` command does the same (`main/proto.h`): `map f9 help`,
 `map 2 noshift+2 noshift+@`, `map f9 default`, `map changed`, `map reset`.  Each map keeps its
 own changes, saved on the dongle; the maps can be edited in either USB mode.
 

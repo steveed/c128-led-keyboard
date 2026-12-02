@@ -9,7 +9,7 @@ if(DONGLE)
     # (espressif/usb_host_hid)
     set(APP_SRCS "dongle.c" "core.c" "typist.c" "proto.c" "ch446q.c" "locks.c" "wifi.c" "web.c" "auth.c" "mcp.c"
         "usbkbd.c" "hidmap.c")
-    set(APP_EMBED "web/index.html")
+    set(APP_EMBED "web/index.html" "web/keymap.html")
 else()
     set(APP_SRCS "main.c" "matrix.c" "ch446q.c" "locks.c" "leds.c" "led_engine.c" "ws2812.c")
     set(APP_EMBED "")
