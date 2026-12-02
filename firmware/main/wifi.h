@@ -12,3 +12,4 @@ void wifi_join(const char *ssid, const char *pass);   // save and connect
 void wifi_forget(void);
 // "off", "connecting homenet" or "192.168.1.20 homenet"
 void wifi_describe(char *buf, size_t n);
+bool wifi_up(void);                                   // has an address

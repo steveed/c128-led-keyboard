@@ -157,6 +157,9 @@ make flash BUILD=build-dongle
 make monitor
 ```
 
+After that, updates can go over Wi-Fi: `make ota TOKEN=<token>`, the web page's *Firmware*
+panel, or the latest GitHub release with `update` ([docs/dongle-ota.md](../../docs/dongle-ota.md)).
+
 The console is then the 128D's keyboard: each character typed in `screen` (or pasted) is typed
 on the C128.  Lower-case letters type the key alone and upper case types SHIFT with it, as on
 the C128 in its lower/upper case mode.  BASIC keywords need the unshifted keys, so type or

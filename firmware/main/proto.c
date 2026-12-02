@@ -221,6 +221,11 @@ void proto_parse(char *line, proto_t *p)
         p->text = arg;
         p->len = strlen(arg);
         p->cmd = P_MAP;
+    } else if (word_is(line, "update")) {
+        while (*arg == ' ') arg++;
+        p->text = arg;
+        p->len = strlen(arg);
+        p->cmd = P_UPDATE;
     } else if (word_is(line, "speed")) {
         char *end;
         long h = strtol(arg, &end, 10), g = strtol(end, &end, 10);

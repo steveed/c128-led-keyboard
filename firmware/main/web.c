@@ -11,6 +11,7 @@
 #include "core.h"
 #include "keymap.h"
 #include "mcp.h"
+#include "ota.h"
 #include "usbkbd.h"
 
 static const char *TAG = "web";
@@ -87,7 +88,7 @@ static char *read_body(httpd_req_t *req, size_t *len)
     return body;
 }
 
-#define STATUS_LEN 200
+#define STATUS_LEN 256
 static void put_copy(void *ctx, const char *s) { strlcpy(ctx, s, STATUS_LEN); }
 
 static esp_err_t status(httpd_req_t *req)
@@ -237,6 +238,40 @@ static esp_err_t live(httpd_req_t *req)
     return ESP_OK;
 }
 
+// POST /api/ota: a dongle app image (build-dongle/c128-dongle.bin) as the body.  Written into the
+// other app slot as it arrives, checked, then booted a second after "ok installed <version>".
+// It runs on the server's task, so the page and status wait while it uploads (some seconds).
+static esp_err_t ota_post(httpd_req_t *req)
+{
+    if (!authorized(req)) return ESP_OK;
+    httpd_resp_set_type(req, "text/plain");
+    static char buf[4096];                // off the server task's stack; one upload at a time
+    char err[120];
+    if (!ota_write_begin(req->content_len, err, sizeof err)) goto fail;
+    size_t left = req->content_len;
+    while (left) {
+        int r = httpd_req_recv(req, buf, left < sizeof buf ? left : sizeof buf);
+        if (r == HTTPD_SOCK_ERR_TIMEOUT) continue;
+        if (r <= 0) { ota_write_abort(); return ESP_FAIL; }      // the client went away
+        if (!ota_write(buf, (size_t)r, err, sizeof err)) {
+            // drain what is left so the client reads the answer, not a reset
+            while ((left -= (size_t)r) && (r = httpd_req_recv(req, buf, left < sizeof buf ? left : sizeof buf)) > 0) {}
+            goto fail;
+        }
+        left -= (size_t)r;
+    }
+    char version[40];
+    if (!ota_write_end(version, sizeof version, err, sizeof err)) goto fail;
+    snprintf(buf, sizeof buf, "ok installed %s, restarting\n", version);
+    httpd_resp_sendstr(req, buf);
+    ota_restart_later(1000);
+    return ESP_OK;
+fail:
+    snprintf(buf, sizeof buf, "err %s\n", err);
+    httpd_resp_set_status(req, "400 Bad Request");
+    return httpd_resp_sendstr(req, buf);
+}
+
 // a job for the worker; answers busy if the queue is full
 static esp_err_t queue_job(httpd_req_t *req, char *body, size_t len, bool mcp)
 {
@@ -381,6 +416,7 @@ void web_start(void)
         {.uri = "/api/status", .method = HTTP_GET, .handler = status},
         {.uri = "/api/cmd", .method = HTTP_POST, .handler = cmd},
         {.uri = "/api/cancel", .method = HTTP_POST, .handler = cancel},
+        {.uri = "/api/ota", .method = HTTP_POST, .handler = ota_post},
         {.uri = "/mcp", .method = HTTP_POST, .handler = mcp_post},
         {.uri = "/mcp", .method = HTTP_GET, .handler = mcp_get},
     };

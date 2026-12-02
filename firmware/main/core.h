@@ -43,5 +43,5 @@ bool core_swap_case(void);
 void core_set_swap_case(bool on);
 void core_speed(int *hold_ms, int *gap_ms);
 void core_set_speed(int hold_ms, int gap_ms);
-// "shift=0 caps=0 4080=0 case=normal hold=40 gap=30 held=0 wifi=192.168.1.20 busy=0"
+// "shift=0 caps=0 4080=0 case=normal hold=40 gap=30 held=0 wifi=192.168.1.20 busy=0 version=v0.1.0"
 void core_status(char *buf, size_t n);

@@ -9,6 +9,7 @@
 #include "locks.h"
 #include "auth.h"
 #include "wifi.h"
+#include "ota.h"
 #include "usbkbd.h"
 
 // Each key is held across at least two of the KERNAL's 60 Hz scans and released for at least
@@ -200,7 +201,7 @@ void core_status(char *buf, size_t n)
     snprintf(buf, n, "shift=%d caps=%d 4080=%d case=%s hold=%d gap=%d held=%d wifi=%s", locks_get(LOCK_SHIFT),
              locks_get(LOCK_CAPS), locks_get(LOCK_4080), swap_case ? "swap" : "normal", hold_ms, gap_ms, held_n, net);
     size_t l = strlen(buf);
-    snprintf(buf + l, n - l, " busy=%d", core_busy());
+    snprintf(buf + l, n - l, " busy=%d version=%s", core_busy(), ota_version());
 }
 
 static int held_find(uint8_t r, uint8_t c)
@@ -260,11 +261,12 @@ proto_cmd_t core_exec(char *line, core_out_fn out, void *ctx)
         return p.cmd;
     }
     case P_STATUS: {
-        char s[140];
+        char s[200];
         core_status(s, sizeof s);
         out_line(out, ctx, "ok %s", s);
         return p.cmd;
     }
+    case P_UPDATE: ota_command(p.text, out, ctx); return p.cmd;   // a download: not under the lock
     case P_KEYS: {
         // spaces dropped from the names: they match without them
         char buf[900] = "ok";

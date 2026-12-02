@@ -37,6 +37,7 @@
 #include "auth.h"
 #include "wifi.h"
 #include "typist.h"
+#include "ota.h"
 #include "usbkbd.h"
 
 static const char *TAG = "dongle";
@@ -115,7 +116,7 @@ static void command(uint8_t c)
         printf("ctrl-] then: ? d x S C 8 R r k c u T + - p U M  (type anything else straight to the C128)\n");
         break;
     case 'd': {
-        char s[120];
+        char s[200];
         core_status(s, sizeof s);
         printf("%s restore=%d token=%s usb=%s", s, restore_pressed(), auth_token(), usb_host ? "host" : "device");
         if (usb_host) printf(" keyboard=%s map=%s", usbkbd_connected() ? "yes" : "no", hidmap_layout_name(usbkbd_layout()));
@@ -288,6 +289,7 @@ void app_main(void)
     usbkbd_init();          // the USB keyboard's maps, editable in either mode
     wifi_start();           // joins the saved network, if any; the web page follows
     if (usb_host) usbkbd_start();
+    ota_boot_check();       // a new app is kept once it is back on Wi-Fi
 
     typist_init(&typer);
     bytes = xQueueCreate(QUEUE_LEN, 1);
