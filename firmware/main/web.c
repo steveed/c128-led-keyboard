@@ -12,6 +12,10 @@
 #include "keymap.h"
 #include "mcp.h"
 #include "ota.h"
+#include "setup.h"
+#include "wifi.h"
+#include "cJSON.h"
+#include "lwip/sockets.h"
 #include "usbkbd.h"
 
 static const char *TAG = "web";
@@ -20,6 +24,29 @@ extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char index_html_end[] asm("_binary_index_html_end");
 extern const char keymap_html_start[] asm("_binary_keymap_html_start");
 extern const char keymap_html_end[] asm("_binary_keymap_html_end");
+extern const char setup_html_start[] asm("_binary_setup_html_start");
+extern const char setup_html_end[] asm("_binary_setup_html_end");
+
+// did this request come in on the setup network (the dongle's own, 192.168.4.1)?
+static bool on_setup_net(httpd_req_t *req)
+{
+    struct sockaddr_in6 a;
+    socklen_t l = sizeof a;
+    if (getsockname(httpd_req_to_sockfd(req), (struct sockaddr *)&a, &l) != 0) return false;
+    // httpd listens on IPv6, so IPv4 arrives mapped: ::ffff:192.168.4.1
+    const uint8_t *b = (const uint8_t *)&a.sin6_addr;
+    if (a.sin6_family == AF_INET6) return b[12] == 192 && b[13] == 168 && b[14] == 4 && b[15] == 1;
+    const struct sockaddr_in *v4 = (const struct sockaddr_in *)&a;
+    return ntohl(v4->sin_addr.s_addr) == 0xC0A80401;
+}
+
+static esp_err_t to_setup(httpd_req_t *req)
+{
+    httpd_resp_set_status(req, "302 Found");
+    httpd_resp_set_hdr(req, "Location", "http://192.168.4.1/setup");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    return httpd_resp_send(req, NULL, 0);
+}
 
 // The server has one task, so a request that types would leave it deaf until the typing ended,
 // cancel included.  Requests that type go to a worker instead (httpd's async handlers keep the
@@ -40,6 +67,7 @@ static QueueHandle_t jobs;
 
 static esp_err_t page(httpd_req_t *req)
 {
+    if (setup_active() && on_setup_net(req)) return to_setup(req);
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
     // EMBED_TXTFILES adds a NUL, which the page doesn't want
@@ -63,7 +91,7 @@ static bool authorized(httpd_req_t *req)
     httpd_resp_set_status(req, "401 Unauthorized");
     httpd_resp_set_hdr(req, "WWW-Authenticate", "Bearer");
     httpd_resp_set_type(req, "text/plain");
-    httpd_resp_sendstr(req, "err the token is missing or wrong (token on the USB console shows it)\n");
+    httpd_resp_sendstr(req, "err not signed in: sign in with the password on the web page (POST /api/login), or send the key as Authorization: Bearer <key>\n");
     return false;
 }
 
@@ -272,6 +300,175 @@ fail:
     return httpd_resp_sendstr(req, buf);
 }
 
+// ---- setup mode (main/setup.h): no token, but only while it runs ---------------------------------
+
+static esp_err_t send_json(httpd_req_t *req, cJSON *j)
+{
+    char *s = cJSON_PrintUnformatted(j);
+    cJSON_Delete(j);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    esp_err_t e = httpd_resp_sendstr(req, s ? s : "{}");
+    cJSON_free(s);
+    return e;
+}
+
+// only while setup mode runs, and only from the dongle's own network: someone on the home
+// network can't set the password in the minutes after PAIR is held
+static bool setup_open(httpd_req_t *req)
+{
+    if (setup_active() && on_setup_net(req)) return true;
+    httpd_resp_set_status(req, "403 Forbidden");
+    httpd_resp_set_type(req, "text/plain");
+    httpd_resp_sendstr(req, setup_active() ? "setup is only on the dongle's own network\n"
+                                           : "setup mode is off: hold PAIR on the dongle for 3 seconds\n");
+    return false;
+}
+
+static esp_err_t setup_page(httpd_req_t *req)
+{
+    if (!setup_active() || !on_setup_net(req)) {                       // over: the normal page
+        httpd_resp_set_status(req, "302 Found");
+        httpd_resp_set_hdr(req, "Location", "/");
+        return httpd_resp_send(req, NULL, 0);
+    }
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    return httpd_resp_send(req, setup_html_start, setup_html_end - setup_html_start - 1);
+}
+
+// GET /api/setup/scan: {"nets":[["homenet",-52,true],...]}, strongest first
+static esp_err_t setup_scan(httpd_req_t *req)
+{
+    if (!setup_open(req)) return ESP_OK;
+    static wifi_net_t nets[20];
+    int n = wifi_scan(nets, 20);
+    cJSON *j = cJSON_CreateObject(), *a = cJSON_AddArrayToObject(j, "nets");
+    for (int i = 0; i < n; i++) {
+        cJSON *e = cJSON_CreateArray();
+        cJSON_AddItemToArray(e, cJSON_CreateString(nets[i].ssid));
+        cJSON_AddItemToArray(e, cJSON_CreateNumber(nets[i].rssi));
+        cJSON_AddItemToArray(e, cJSON_CreateBool(nets[i].secure));
+        cJSON_AddItemToArray(a, e);
+    }
+    return send_json(req, j);
+}
+
+// POST /api/setup/join {"ssid":"homenet","password":"...","admin":"..."}: a trial join, which
+// /api/setup/state follows; admin, the dongle's own password, is set at once (needed if there is
+// none yet, optional after)
+static esp_err_t setup_join(httpd_req_t *req)
+{
+    if (!setup_open(req)) return ESP_OK;
+    char body[384] = "";
+    int n = req->content_len < sizeof body ? httpd_req_recv(req, body, req->content_len) : -1;
+    cJSON *in = n > 0 ? cJSON_ParseWithLength(body, n) : NULL;
+    const char *ssid = cJSON_GetStringValue(cJSON_GetObjectItem(in, "ssid"));
+    const char *pass = cJSON_GetStringValue(cJSON_GetObjectItem(in, "password"));
+    const char *admin = cJSON_GetStringValue(cJSON_GetObjectItem(in, "admin"));
+    cJSON *j = cJSON_CreateObject();
+    if (!ssid || !*ssid || strlen(ssid) > 32 || (pass && strlen(pass) > 63)) {
+        cJSON_AddStringToObject(j, "error", "a network name (up to 32 characters) and its password (up to 63)");
+    } else if (!(admin && *admin) && !auth_has_password()) {
+        cJSON_AddStringToObject(j, "error", "choose a password for the dongle");
+    } else if (admin && *admin && !auth_set_password(admin)) {
+        cJSON_AddStringToObject(j, "error", "the dongle's password: 8 to 64 characters");
+    } else {
+        wifi_try(ssid, pass ? pass : "");
+        cJSON_AddBoolToObject(j, "ok", true);
+    }
+    cJSON_Delete(in);
+    return send_json(req, j);
+}
+
+// GET /api/setup/state: {"ap":"C128-Dongle-3F2A","left":540,"network":"homenet","ip":"10.0.0.128",
+//   "join":"idle|trying|joined|failed","why":"...","password":true}
+static esp_err_t setup_state(httpd_req_t *req)
+{
+    if (!setup_open(req)) return ESP_OK;
+    static const char *const JOIN[] = {"idle", "trying", "joined", "failed"};
+    char why[48], net[64];
+    wifi_try_t t = wifi_try_state(why, sizeof why);
+    wifi_describe(net, sizeof net);               // "off", "connecting homenet", "10.0.0.128 homenet"
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddStringToObject(j, "ap", wifi_ap_name());
+    cJSON_AddNumberToObject(j, "left", setup_seconds_left());
+    cJSON_AddStringToObject(j, "join", JOIN[t]);
+    if (why[0]) cJSON_AddStringToObject(j, "why", why);
+    char *sp = strchr(net, ' ');
+    if (sp) {
+        *sp = 0;
+        cJSON_AddStringToObject(j, "network", sp + 1);
+    }
+    if (wifi_up() && t != WIFI_TRY_TRYING) cJSON_AddStringToObject(j, "ip", net);
+    cJSON_AddBoolToObject(j, "password", auth_has_password());
+    return send_json(req, j);
+}
+
+// ---- signing in (main/auth.h) -------------------------------------------------------------------
+
+// POST /api/login, the password as the body: "ok <token>", or 401 "err ..."
+static esp_err_t login(httpd_req_t *req)
+{
+    char pw[AUTH_PASSWORD_MAX + 2] = "";
+    int n = req->content_len <= AUTH_PASSWORD_MAX ? httpd_req_recv(req, pw, req->content_len) : -1;
+    if (n >= 0) pw[n] = 0;
+    while (n > 0 && (pw[n - 1] == '\n' || pw[n - 1] == '\r')) pw[--n] = 0;
+    httpd_resp_set_type(req, "text/plain");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    if (!auth_has_password()) {
+        httpd_resp_set_status(req, "401 Unauthorized");
+        return httpd_resp_sendstr(req, "err no password set yet: hold PAIR on the dongle for 3 seconds to set one\n");
+    }
+    int wait = 0;
+    const char *t = n > 0 ? auth_login(pw, &wait) : NULL;
+    memset(pw, 0, sizeof pw);
+    char reply[96];
+    if (t) {
+        snprintf(reply, sizeof reply, "ok %s\n", t);
+        return httpd_resp_sendstr(req, reply);
+    }
+    httpd_resp_set_status(req, "401 Unauthorized");
+    if (wait > 1) snprintf(reply, sizeof reply, "err too many wrong passwords: wait %d s\n", wait);
+    else snprintf(reply, sizeof reply, "err wrong password\n");
+    return httpd_resp_sendstr(req, reply);
+}
+
+// POST /api/password {"old":"...","new":"..."}, signed in: a new password, and so a new token
+// ("ok <token>"), which signs out every other browser and MCP client
+static esp_err_t password(httpd_req_t *req)
+{
+    if (!authorized(req)) return ESP_OK;
+    char body[200] = "";
+    int n = req->content_len < sizeof body ? httpd_req_recv(req, body, req->content_len) : -1;
+    cJSON *in = n > 0 ? cJSON_ParseWithLength(body, n) : NULL;
+    memset(body, 0, sizeof body);
+    const char *old = cJSON_GetStringValue(cJSON_GetObjectItem(in, "old"));
+    const char *nw = cJSON_GetStringValue(cJSON_GetObjectItem(in, "new"));
+    int wait;
+    char reply[96];
+    httpd_resp_set_type(req, "text/plain");
+    if (auth_has_password() && (!old || !auth_login(old, &wait))) {
+        httpd_resp_set_status(req, "403 Forbidden");
+        snprintf(reply, sizeof reply, "err the current password is wrong\n");
+    } else if (!nw || !auth_set_password(nw)) {
+        httpd_resp_set_status(req, "400 Bad Request");
+        snprintf(reply, sizeof reply, "err a new password of %d to %d characters\n", AUTH_PASSWORD_MIN, AUTH_PASSWORD_MAX);
+    } else {
+        snprintf(reply, sizeof reply, "ok %s\n", auth_token());
+    }
+    cJSON_Delete(in);
+    return httpd_resp_sendstr(req, reply);
+}
+
+// anything else, in setup mode on the setup network: the setup page (phones' captive checks)
+static esp_err_t not_found(httpd_req_t *req, httpd_err_code_t err)
+{
+    if (setup_active() && on_setup_net(req)) return to_setup(req);
+    httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "Nothing matches the given URI");
+    return ESP_FAIL;
+}
+
 // a job for the worker; answers busy if the queue is full
 static esp_err_t queue_job(httpd_req_t *req, char *body, size_t len, bool mcp)
 {
@@ -390,6 +587,14 @@ static void worker(void *arg)
 
 void web_start(void)
 {
+    // setup mode and joining a network both start it, from different tasks: only the first does
+    static portMUX_TYPE once_mux = portMUX_INITIALIZER_UNLOCKED;
+    static bool once;
+    portENTER_CRITICAL(&once_mux);
+    bool first = !once;
+    once = true;
+    portEXIT_CRITICAL(&once_mux);
+    if (!first) return;
     // browsers and MCP clients drop kept-alive connections whenever they like, which httpd
     // reports as "error in recv : 104" (ECONNRESET) at warning level: routine, not a fault
     esp_log_level_set("httpd_txrx", ESP_LOG_ERROR);
@@ -401,7 +606,7 @@ void web_start(void)
     cfg.recv_wait_timeout = 30;
     cfg.send_wait_timeout = 30;
     cfg.max_open_sockets = 7;
-    cfg.max_uri_handlers = 12;                 // the default 8 is one short
+    cfg.max_uri_handlers = 20;
     cfg.lru_purge_enable = true;               // a client that went away doesn't hold a socket
     if (httpd_start(&server, &cfg) != ESP_OK) {
         ESP_LOGE(TAG, "no web server");
@@ -413,6 +618,12 @@ void web_start(void)
         {.uri = "/api/keymap", .method = HTTP_GET, .handler = keymap_json},
         {.uri = "/api/kbd", .method = HTTP_GET, .handler = kbd_json},
         {.uri = "/api/live", .method = HTTP_GET, .handler = live, .is_websocket = true},
+        {.uri = "/setup", .method = HTTP_GET, .handler = setup_page},
+        {.uri = "/api/setup/scan", .method = HTTP_GET, .handler = setup_scan},
+        {.uri = "/api/setup/join", .method = HTTP_POST, .handler = setup_join},
+        {.uri = "/api/setup/state", .method = HTTP_GET, .handler = setup_state},
+        {.uri = "/api/login", .method = HTTP_POST, .handler = login},
+        {.uri = "/api/password", .method = HTTP_POST, .handler = password},
         {.uri = "/api/status", .method = HTTP_GET, .handler = status},
         {.uri = "/api/cmd", .method = HTTP_POST, .handler = cmd},
         {.uri = "/api/cancel", .method = HTTP_POST, .handler = cancel},
@@ -421,6 +632,7 @@ void web_start(void)
         {.uri = "/mcp", .method = HTTP_GET, .handler = mcp_get},
     };
     for (unsigned i = 0; i < sizeof uris / sizeof uris[0]; i++) httpd_register_uri_handler(server, &uris[i]);
+    httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, not_found);
     usbkbd_on_change(live_changed);
     ESP_LOGI(TAG, "listening on port 80");
 }

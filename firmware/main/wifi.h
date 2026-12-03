@@ -13,3 +13,19 @@ void wifi_forget(void);
 // "off", "connecting homenet" or "192.168.1.20 homenet"
 void wifi_describe(char *buf, size_t n);
 bool wifi_up(void);                                   // has an address
+bool wifi_saved(void);                                // a network is saved
+
+// ---- for setup mode (main/setup.c) ----
+// The dongle's own open network, "C128-Dongle-XXXX" at 192.168.4.1, beside the station.
+void wifi_ap(bool on);
+const char *wifi_ap_name(void);
+int wifi_ap_clients(void);
+// Networks in range, strongest first: up to max, each "ssid", its signal and whether it wants
+// a password.  Blocks for a few seconds.
+typedef struct { char ssid[33]; int rssi; bool secure; } wifi_net_t;
+int wifi_scan(wifi_net_t *nets, int max);
+// Join a network on trial: it is saved only once it gives an address; if it fails (wrong
+// password, not found, 30 s) the network saved before comes back.
+void wifi_try(const char *ssid, const char *pass);
+typedef enum { WIFI_TRY_IDLE, WIFI_TRY_TRYING, WIFI_TRY_JOINED, WIFI_TRY_FAILED } wifi_try_t;
+wifi_try_t wifi_try_state(char *why, size_t n);       // why: the reason it failed

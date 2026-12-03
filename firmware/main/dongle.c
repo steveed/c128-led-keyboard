@@ -38,6 +38,7 @@
 #include "wifi.h"
 #include "typist.h"
 #include "ota.h"
+#include "setup.h"
 #include "usbkbd.h"
 
 static const char *TAG = "dongle";
@@ -113,7 +114,7 @@ static void command(uint8_t c)
     int h, g;
     switch (c) {
     case '?': case 'h':
-        printf("ctrl-] then: ? d x S C 8 R r k c u T + - p U M  (type anything else straight to the C128)\n");
+        printf("ctrl-] then: ? d x S C 8 R r k c u T + - p U M W  (type anything else straight to the C128)\n");
         break;
     case 'd': {
         char s[200];
@@ -124,6 +125,7 @@ static void command(uint8_t c)
         break;
     }
     case 'x': core_release_all(); printf("every key released\n"); break;
+    case 'W': setup_start(); printf("setup mode: join the Wi-Fi network %s for 10 minutes\n", wifi_ap_name()); break;
     case 'S': locks_toggle(LOCK_SHIFT); break;
     case 'C': locks_toggle(LOCK_CAPS); break;
     case '8': locks_toggle(LOCK_4080); printf("40/80 applies at the next reset\n"); break;
@@ -290,6 +292,7 @@ void app_main(void)
     wifi_start();           // joins the saved network, if any; the web page follows
     if (usb_host) usbkbd_start();
     ota_boot_check();       // a new app is kept once it is back on Wi-Fi
+    setup_init();           // PAIR held 3 s, or no network saved: setup mode (main/setup.h)
 
     typist_init(&typer);
     bytes = xQueueCreate(QUEUE_LEN, 1);
