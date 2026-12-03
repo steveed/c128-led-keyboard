@@ -119,6 +119,6 @@ void setup_init(void)
 {
     gpio_config_t io = {.pin_bit_mask = 1ULL << PIN_PAIR, .mode = GPIO_MODE_INPUT, .pull_up_en = GPIO_PULLUP_ENABLE};
     gpio_config(&io);
-    xTaskCreate(button_task, "pair", 2048, NULL, 3, NULL);
+    xTaskCreate(button_task, "pair", 4096, NULL, 3, NULL);   // setup_start runs here: Wi-Fi calls and logging
     if (!wifi_saved()) setup_start();
 }
