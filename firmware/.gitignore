@@ -7,4 +7,3 @@ sdkconfig.old
 dependencies.lock
 managed_components/
 build-rev3/
-build-dongle/

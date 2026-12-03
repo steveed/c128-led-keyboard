@@ -4,8 +4,8 @@
 
     docker compose run --rm -e KICAD_CLI=kicad-cli kicad python3 pcb/tools/fab.py [BOARD]
 
-BOARD defaults to pcb/C128-keyboard-rev3.kicad_pcb; the dongle is
-dongle/pcb/c128-dongle.kicad_pcb.  Writes fab/ next to the board (not tracked), here pcb/fab/:
+BOARD defaults to pcb/C128-keyboard-rev3.kicad_pcb (the C128 WiFiKey's repository has a copy for
+its board, and the corrections below still carry its parts).  Writes fab/ next to the board (not tracked), here pcb/fab/:
   C128-keyboard-rev3-gerbers.zip   copper (4 layers), mask, paste, silk, outline, drills
   C128-keyboard-rev3-bom.csv       Comment, Designator, Footprint, LCSC Part #
   C128-keyboard-rev3-cpl.csv       Designator, Mid X, Mid Y, Layer, Rotation
