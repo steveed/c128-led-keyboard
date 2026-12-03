@@ -3,7 +3,7 @@
 A high-side switch on the LEDs' 5 V, so the firmware can turn the lighting fully off.  Dark
 SK6812 MINIs still draw roughly 1 mA each, about 90 mA for the chain of 92, and the board has
 no way to stop that today.  The switch is what makes "LEDs off" in the UI really off, and it
-is what would let a battery case (see the wireless 128D idea) last days instead of about one.
+is what would let a battery case (see the wireless 128D plan in the [C128 WiFiKey](https://github.com/steveed/c128-wifikey/blob/main/docs/design.md)'s repository) last days instead of about one.
 
 ## Why the plane is the part that moves
 
