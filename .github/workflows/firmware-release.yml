@@ -1,12 +1,11 @@
 name: Firmware release
 
-# Push a tag such as v0.2.0 and this builds the firmware and publishes it as a GitHub release.
-# The tag is the version the firmware reports (git describe), and the dongle's "update" installs
-# the latest release's c128-dongle.bin over Wi-Fi (firmware/main/ota.c), so that name must stay.
+# Push a tag such as v0.3.0 and this builds the rev 3 keyboard's firmware and publishes it as a
+# GitHub release:
 #
-#   c128-dongle.bin            the dongle's app: for updates over Wi-Fi (update, make ota, the page)
-#   c128-dongle-full.bin       the dongle's whole flash (bootloader, partitions, app): over USB at 0x0
 #   c128-keyboard-rev3-full.bin  the rev 3 keyboard's whole flash, over USB at 0x0
+#
+# The C128 WiFiKey (github.com/steveed/c128-wifikey) has its own releases.
 on:
   push:
     tags: ['v*']
@@ -27,19 +26,15 @@ jobs:
         with:
           fetch-depth: 0              # the tag, for git describe
 
-      - name: Build the dongle and the rev 3 keyboard
+      - name: Build the rev 3 keyboard
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           . "$IDF_PATH/export.sh"
           export IDF_TARGET=esp32s3
-          idf.py -B build-dongle -DSDKCONFIG=build-dongle/sdkconfig \
-            -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.dongle" -DDONGLE=1 build
           idf.py -B build-rev3 -DSDKCONFIG=build-rev3/sdkconfig -DBOARD_REV3=1 build
-          version=$(python3 -c "import json; print(json.load(open('build-dongle/project_description.json'))['project_version'])")
+          version=$(python3 -c "import json; print(json.load(open('build-rev3/project_description.json'))['project_version'])")
           test "$version" = "$GITHUB_REF_NAME" || { echo "built $version, tag is $GITHUB_REF_NAME"; exit 1; }
           mkdir -p ../dist
-          cp build-dongle/c128-dongle.bin ../dist/
-          (cd build-dongle && esptool.py --chip esp32s3 merge_bin -o ../../dist/c128-dongle-full.bin @flash_args)
           (cd build-rev3 && esptool.py --chip esp32s3 merge_bin -o ../../dist/c128-keyboard-rev3-full.bin @flash_args)
           ls -l ../dist
 
@@ -62,4 +57,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/*.bin --repo "$GITHUB_REPOSITORY" --title "Firmware $GITHUB_REF_NAME" \
-            --generate-notes --notes "Dongle: \`c128-dongle.bin\` updates over Wi-Fi (the dongle page's *Check for update*, or \`update\`); \`c128-dongle-full.bin\` flashes a blank or old dongle over USB at 0x0. Keyboard: \`c128-keyboard-rev3-full.bin\` over USB at 0x0."
+            --generate-notes --notes "\`c128-keyboard-rev3-full.bin\` flashes the rev 3 keyboard over USB at 0x0.  The C128 WiFiKey's firmware is released from https://github.com/steveed/c128-wifikey."

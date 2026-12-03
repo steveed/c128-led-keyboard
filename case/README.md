@@ -14,7 +14,7 @@ a direct fit; this version adds what the LED keyboard needs:
   overmold through to reach it, so use a cable whose plug overmold is at least ~15 mm long
   (most are).  The second, lower one is for a battery board's outside port.
 * **A power bay** in the rear-left corner for the wireless setup in
-  [`docs/wireless-128d.md`](../docs/wireless-128d.md): four standoffs for a battery board, its
+  the C128 WiFiKey's [`docs/design.md`](https://github.com/steveed/c128-wifikey/blob/main/docs/design.md): four standoffs for a battery board, its
   outside USB-C at the lower opening and a short cable from its inside port up to J1, and a
   low tray for a flat LiPo cell in front of it.  The battery board isn't designed yet, so the
   board size and hole positions (`bat_board`, `bat_holes`) are a stand-in for an Adafruit
@@ -168,7 +168,7 @@ printed for a panel connector:
 Inside, the bare wires go to J2 on the board.  J2 is a 2 x 13 shrouded header, so the easy
 termination is a 2 x 13 Dupont housing with a crimped female pin on each wire, plugged onto J2.
 J2's pin *n* is the same as conductor *n* of an IDC ribbon (see
-[`dongle/bench/README.md`](../dongle/bench/README.md)), so the wiring is:
+the C128 WiFiKey's [`bench/README.md`](https://github.com/steveed/c128-wifikey/blob/main/bench/README.md)), so the wiring is:
 
 | DB25 pin | J2 pin | signal |
 |---|---|---|

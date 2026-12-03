@@ -4,7 +4,7 @@
 // a replacement housing for the detached C128D / C128DCR keyboard.  It started as the case for
 // the-c128-keyboard-project's plate + PCB, which has the same outline, holes and key positions;
 // this version adds the rev 3 board's USB-C (J1) opening, a power bay for a battery board and
-// cell (docs/wireless-128d.md), finger holes for the BOOT and RESET buttons under the board,
+// cell (the C128 WiFiKey's docs/design.md), finger holes for the BOOT and RESET buttons under the board,
 // and softer edges.
 //
 // Everything is modeled in *plate coordinates*: the same X/Y as plate/plate.step,
@@ -181,7 +181,7 @@ button_holes  = true;
 buttons       = [[-107.02, 47.98], [-96.02, 47.98]];
 button_hole_d = 3.2;
 
-// Power bay (docs/wireless-128d.md): a battery board on standoffs in the rear-left corner, its
+// Power bay (the C128 WiFiKey's docs/design.md): a battery board on standoffs in the rear-left corner, its
 // outside USB-C facing a second rear-wall opening, a short cable from its inside port up to
 // J1; and a tray for a flat LiPo cell in front of it.  The battery board isn't designed yet, so
 // the board size and holes are a stand-in for an Adafruit PowerBoost 1000C class board: set

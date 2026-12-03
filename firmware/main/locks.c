@@ -10,8 +10,8 @@ static const char *TAG = "locks";
 static const char *KEYS[LOCK_COUNT] = {"shift", "caps", "c4080"};
 static bool state[LOCK_COUNT];
 
-// 40/80 when nothing is saved yet: on (80 columns) for the keyboard; off for the dongle
-// (-DLOCK_4080_DEFAULT=0), where the 128D's own 40/80 key must still work and the FET can only
+// 40/80 when nothing is saved yet: on (80 columns) for the keyboard; off for the C128 WiFiKey
+// (its own repo; -DLOCK_4080_DEFAULT=0), where the 128D's own 40/80 key must still work and the FET can only
 // pull the line low
 #ifndef LOCK_4080_DEFAULT
 #define LOCK_4080_DEFAULT 1

@@ -149,7 +149,7 @@ def ch446q_symbol():
 
 
 # Symbols the project draws itself, by lib id; anything else comes from the KiCad libraries.
-# Another generator (the dongle's) adds its own before building sheets.
+# Another generator (the C128 WiFiKey's, which imports this file) adds its own before building sheets.
 PROJECT_SYMBOLS = {"c128rev3:CH446Q": ch446q_symbol}
 
 
@@ -620,7 +620,7 @@ def build_crosspoint(sh):
 
 
 def crosspoint_core(sh):
-    """The host-side circuit the keyboard and the 128D dongle share: CH446Q U3 with C8, R10 and
+    """The host-side circuit the keyboard and the C128 WiFiKey share: CH446Q U3 with C8, R10 and
     R11, the LED data buffer U4 with C9, the lock-line FETs Q1-Q3 with R5-R7, R12 and JP1, and
     the RESTORE sense diode D3.  It reaches the host lines through H_* labels; the caller adds
     the connectors that carry them."""
