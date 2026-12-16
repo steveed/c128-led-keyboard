@@ -6,6 +6,7 @@
 // the flash.
 #include <stdio.h>
 #include <string.h>
+#include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -24,7 +25,7 @@ static const char *TAG = "leds";
 
 #define FRAME_MS     20
 #define SAVE_AFTER_MS 2000
-#define CFG_VERSION  1
+#define CFG_VERSION  3        // 2: lock_bri added; 3: master_bri
 
 typedef struct { uint8_t version; led_settings_t s; } saved_t;
 
@@ -37,6 +38,65 @@ static uint8_t frame[3 * LED_MAX];
 static volatile bool blank_tail = true;  // send black past the chain's end (boot, count lowered)
 
 static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
+
+// LED mode overlay: which setting the number-row bar shows (MENU_OFF: no overlay)
+enum { MENU_OFF, MENU_MASTER, MENU_PATTERN, MENU_SPEED, MENU_ACTION, MENU_ACTION_BRI };
+static volatile int menu = MENU_OFF;
+#define BAR_LEN 16
+static const char *const BAR_KEYS[BAR_LEN] = {"LeftArrow", "1", "2", "3", "4", "5", "6", "7", "8",
+                                              "9", "0", "+", "-", "£", "Clr/Home", "Inst/Del"};
+static const char *const MENU_KEYS[] = {"Crsr-Up", "Crsr-Down", "Crsr-Left", "Crsr-Right"};
+static uint8_t bar_led[BAR_LEN], menu_led[4];
+
+static uint8_t led_named(const char *name)
+{
+    for (int r = 0; r < MATRIX_ROWS; r++)
+        for (int c = 0; c < MATRIX_COLS; c++)
+            if (KEY_NAMES[r][c] && strcmp(KEY_NAMES[r][c], name) == 0) return LED_OF_KEY[r][c];
+    return LED_NONE;
+}
+
+static void put(int led, uint8_t r, uint8_t g, uint8_t b)
+{
+    if (led == LED_NONE || led >= cfg.count) return;
+    frame[3 * led] = g; frame[3 * led + 1] = r; frame[3 * led + 2] = b;
+}
+
+// Drawn over the engine's frame at a fixed level, so it reads at any master brightness.
+static void menu_overlay(void)
+{
+    int n;
+    switch (menu) {
+    case MENU_PATTERN:    n = cfg.pattern + 1; break;
+    case MENU_SPEED:      n = cfg.speed; break;
+    case MENU_ACTION:     n = cfg.action + 1; break;
+    case MENU_ACTION_BRI: n = cfg.action_bri; break;
+    default:              n = cfg.master_bri; break;
+    }
+    for (int i = 0; i < BAR_LEN; i++) {
+        if (i < n) put(bar_led[i], 40, 40, 40);
+        else put(bar_led[i], 0, 0, 0);
+    }
+    for (int i = 0; i < 4; i++) put(menu_led[i], 0, 40, 10);
+}
+
+void leds_menu(bool on)
+{
+    menu = on ? MENU_MASTER : MENU_OFF;
+}
+
+void leds_menu_cmd(int ch)
+{
+    switch (ch) {
+    case '*': case '/': menu = MENU_MASTER; break;
+    case 'p': case 'o': menu = MENU_PATTERN; break;
+    case '>': case '<': menu = MENU_SPEED; break;
+    case 'a':           menu = MENU_ACTION; break;
+    case ']': case '[': menu = MENU_ACTION_BRI; break;
+    default: return;
+    }
+    leds_console(ch);
+}
 
 static void load(void)
 {
@@ -74,6 +134,7 @@ static void led_task(void *arg)
             engine_key(&cfg, ev & 0x7FFF, ev >> 15, t);
         led_locks_t lk = {locks_get(LOCK_SHIFT), locks_get(LOCK_CAPS), locks_get(LOCK_4080)};
         last_ma = engine_frame(&cfg, lk, t, frame);
+        if (menu != MENU_OFF) menu_overlay();
         int n = cfg.count;
         if (blank_tail) {                 // LEDs past the end keep their last color otherwise
             blank_tail = false;
@@ -91,7 +152,17 @@ void leds_init(void)
     load();
     engine_reset((uint32_t)esp_timer_get_time() | 1);
     events = xQueueCreate(64, sizeof(uint16_t));
+    for (int i = 0; i < BAR_LEN; i++) bar_led[i] = led_named(BAR_KEYS[i]);
+    for (int i = 0; i < 4; i++) menu_led[i] = led_named(MENU_KEYS[i]);
     ESP_ERROR_CHECK(ws2812_init(PIN_LED_DATA, LED_MAX));
+#ifdef PIN_LED_EN
+    // rev 3: Q4 switches the LEDs' 5 V and is off until this pin goes high.  The data line
+    // idles low, so the first LED is not powered through DIN; give the rail ~10 ms to come up
+    // through the soft-start before the first frame.
+    gpio_set_level(PIN_LED_EN, 1);
+    gpio_set_direction(PIN_LED_EN, GPIO_MODE_OUTPUT);
+    vTaskDelay(pdMS_TO_TICKS(10));
+#endif
     xTaskCreate(led_task, "leds", 4096, NULL, 4, NULL);
     ESP_LOGI(TAG, "%d LEDs, pattern %d (%s), cap %d mA", cfg.count, cfg.pattern,
              LED_PATTERN_NAMES[cfg.pattern], cfg.cap_ma);
@@ -109,10 +180,10 @@ void leds_restore(bool down) { post(LED_RESTORE, down); }
 
 void leds_dump(void)
 {
-    printf("leds: pattern %d %s, brightness %d, speed %d; key action %d %s, brightness %d; "
-           "cap %d mA (now ~%lu mA), %d LEDs\n",
-           cfg.pattern, LED_PATTERN_NAMES[cfg.pattern], cfg.pattern_bri, cfg.speed,
-           cfg.action, LED_ACTION_NAMES[cfg.action], cfg.action_bri, cfg.cap_ma,
+    printf("leds: master brightness %d; pattern %d %s, brightness %d, speed %d; key action %d %s, brightness %d; "
+           "lock brightness %d; cap %d mA (now ~%lu mA), %d LEDs\n",
+           cfg.master_bri, cfg.pattern, LED_PATTERN_NAMES[cfg.pattern], cfg.pattern_bri, cfg.speed,
+           cfg.action, LED_ACTION_NAMES[cfg.action], cfg.action_bri, cfg.lock_bri, cfg.cap_ma,
            (unsigned long)last_ma, cfg.count);
 }
 
@@ -126,6 +197,10 @@ bool leds_console(int ch)
     case '-': if (cfg.pattern_bri > 1) cfg.pattern_bri--; break;
     case ']': cfg.action_bri++; break;
     case '[': if (cfg.action_bri > 1) cfg.action_bri--; break;
+    case '*': cfg.master_bri++; break;
+    case '/': if (cfg.master_bri > 1) cfg.master_bri--; break;
+    case '}': cfg.lock_bri++; break;
+    case '{': if (cfg.lock_bri > 1) cfg.lock_bri--; break;
     case '>': cfg.speed++; break;
     case '<': if (cfg.speed > 1) cfg.speed--; break;
     case 'M': cfg.cap_ma += 50; break;

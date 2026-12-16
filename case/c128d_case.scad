@@ -181,13 +181,25 @@ button_holes  = true;
 buttons       = [[-107.02, 47.98], [-96.02, 47.98]];
 button_hole_d = 3.2;
 
+// Power port (rev 3, docs/rev3-power-bodge.md): a round hole for a USB-C screw panel mount
+// (Adafruit #6153: 5.1 k on both CC pins, 11-13.5 mm hole, ~14 mm nut, walls up to 7 mm) whose
+// lead feeds J2 pin 7 in place of DB25 pin 4.  Beside the DB25, beyond the bezel column at x
+// 10.87 and the tray's lap joint (the plate boss at 75.87 is ribbed to the wall on the other
+// side), and low enough that the connector body clears the board's underside parts.
+power_port    = true;
+power_port_x  = -14;              // plate X: 57 mm from the DB25's center, west of the tray joint
+power_port_z  = -16;              // 2.75 mm below the DB25's center
+power_port_d  = 12.2;             // the hole
+power_port_nut = 14.5;            // the nut's diameter, for the clearance checks
+
 // Power bay (the C128 WiFiKey's docs/design.md): a battery board on standoffs in the rear-left corner, its
 // outside USB-C facing a second rear-wall opening, a short cable from its inside port up to
 // J1; and a tray for a flat LiPo cell in front of it.  The battery board isn't designed yet, so
 // the board size and holes are a stand-in for an Adafruit PowerBoost 1000C class board: set
 // them to the real board, or print a bracket for the standoffs later.  The corner is free of
 // the rev 3 board's tall underside parts (J1, J4, U1, the buttons): see the clearance echoes.
-battery       = true;
+// Off since 2026-12-16: rev 3 is powered from the power port above, not a battery.
+battery       = false;
 bat_board     = [36.2, 22.9];     // board w (x) x d (y)
 bat_board_x   = -126;             // board center (plate X)
 bat_board_gap = 1.0;              // board rear edge -> rear wall inner face
@@ -370,6 +382,19 @@ bat_x0 = bat_board_x - bat_board[0] / 2;
 bat_top_z = zfl(bat_y0) + bat_standoff_h + pcb_t + bat_board_h;      // highest point of the board, at its front edge
 bat_port_z = zfl(cav_y1) + bat_standoff_h + pcb_t + 1.63;            // the board's USB-C center at the wall
 pcb_under = -(plate_t + plate_to_pcb + pcb_t);   // the PCB's underside
+if (power_port) {
+    pr = power_port_nut / 2;
+    flange = rear_port == "db25" ? db25_hole_x + 3 : cable_d / 2;     // the DB25 shell's flange reaches ~3 mm past its screws
+    echo(str("power port: ", abs(power_port_x - port_x) - pr - flange, " mm from the rear connector, ",
+             power_port_z - pr - zfl(cav_y1), " mm above the floor, nut top ", pcb_under - (power_port_z + pr),
+             " mm under the PCB's underside"));
+    assert(abs(power_port_x - port_x) - pr - flange >= 1, "the power port's nut runs into the rear connector");
+    assert(power_port_z - pr - zfl(cav_y1) >= 1, "the power port's nut runs into the floor");
+    for (c = rear_cols) assert(abs(power_port_x - c[0]) - pr - c[1] / 2 >= 1, "the power port's nut runs into a bezel column");
+    for (x = rear_holes_x) assert(abs(power_port_x - x) - pr - 3.5 >= 1, "the power port's nut runs into a plate boss rib");
+    assert(power_port_x + pr + 1 <= tray_split_x || power_port_x - pr - 1 >= tray_split_x + lap + joint_clear,
+           "the power port sits on the tray's lap joint");
+}
 if (battery) {
     // the cell is thickest at its front edge relative to the PCB, since the floor rises toward the front
     cell_top = zfl(bat_cell_y0) + bat_cell[2];
@@ -614,6 +639,8 @@ module tray_cuts() {
     // USB-C openings in the rear wall: J1, and the battery board's outside port
     if (usb_port) rear_opening(usb_x, usb_z, usb_hole);
     if (battery) rear_opening(bat_port_x, bat_port_z, bat_port_hole);
+    if (power_port) translate([power_port_x, out_y1 - wall / 2, power_port_z]) rotate([90, 0, 0])
+        cylinder(d = power_port_d, h = 2 * wall + 8, center = true, $fn = 64);
     // finger holes under BOOT and RESET, with a chamfer on the underside
     if (button_holes) for (b = buttons) {
         translate([b[0], b[1], -120]) cylinder(d = button_hole_d, h = 120 + zfl(b[1]) + 1);

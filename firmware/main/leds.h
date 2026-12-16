@@ -8,3 +8,9 @@ void leds_restore(bool down);            // RESTORE (its own line, but it has an
 // Console: handles the LED commands, returns false for any other character.
 bool leds_console(int ch);
 void leds_dump(void);
+
+// LED mode (the command layer, ledmode.c): while it is on, the number row is a 16-step bar for
+// the setting last changed and the cursor keys are lit.  leds_menu_cmd takes a console command
+// character (* / p o > < a ] [) and makes its setting the one the bar shows.
+void leds_menu(bool on);
+void leds_menu_cmd(int ch);

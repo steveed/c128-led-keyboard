@@ -5,17 +5,21 @@
 // Console (115200 on the native USB port), single-character commands:
 //   ?  help        d  dump state       x  open every crosspoint (then re-apply shift lock)
 //   S  toggle SHIFT LOCK   C  toggle CAPS LOCK   8  toggle 40/80   R  press RESTORE 100 ms
-//   r  RUN/STOP + RESTORE
+//   r  RUN/STOP + RESTORE  B  restart into download mode (for flashing over USB-C)
+//   U  keys to the PC over USB on / off (saved; the console stays up)
 // LEDs (until the SHIFT LOCK command layer exists):
+//   * / /  master brightness (everything together)
 //   p / o  next / previous pattern    + / -  pattern brightness    > / <  speed
-//   a  next key action                ] / [  key-action brightness
+//   a  next key action                ] / [  key-action brightness    } / {  lock LED brightness
 //   M / m  current cap +/- 50 mA      N / n  LED count +/- 1       z  LED defaults   l  show
 #include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
-#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+#if USB_KEYBOARD
+#include "usbkbd.h"
+#elif CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #else
@@ -30,6 +34,7 @@
 #include "ch446q.h"
 #include "locks.h"
 #include "leds.h"
+#include "ledmode.h"
 
 static const char *TAG = "c128kb";
 
@@ -42,7 +47,11 @@ static const char *key_name(int r, int c)
 // mirror one physical key change into the host matrix, or handle a lock key
 static void on_key(int r, int c, bool down)
 {
+    if (ledmode_key(r, c, down)) return;     // CTRL + C= + L: the LED command layer
     leds_key(r, c, down);
+#if USB_KEYBOARD
+    usbkbd_key(r, c, down);
+#endif
     uint8_t h = KEY_HOST[r][c];
     if (h == HOST_NONE) return;
     if (h < HOST_LOCK_SHIFT) {               // a crosspoint: host row in the high nibble
@@ -85,9 +94,9 @@ static void console_task(void *arg)
 {
     for (;;) {
         int ch = getchar();
-        if (ch < 0) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
+        if (ch < 0) { clearerr(stdin); vTaskDelay(pdMS_TO_TICKS(10)); continue; }
         switch (ch) {
-        case '?': printf("? d x S C 8 R r | leds: p o + - > < a ] [ M m N n z l\n"); break;
+        case '?': printf("? d x S C 8 R r B U | leds: * / p o + - > < a ] [ } { M m N n z l\n"); break;
         case 'd': dump(); break;
         case 'x': ch446q_reset(); locks_reapply(); printf("crosspoint cleared\n"); break;
         case 'S': locks_toggle(LOCK_SHIFT); break;
@@ -99,6 +108,10 @@ static void console_task(void *arg)
             restore_drive(true); vTaskDelay(pdMS_TO_TICKS(100)); restore_drive(false);
             vTaskDelay(pdMS_TO_TICKS(30)); ch446q_set(7, 7, false);
             printf("RUN/STOP+RESTORE\n"); break;
+#if USB_KEYBOARD
+        case 'B': usbkbd_download_mode(); break;
+        case 'U': usbkbd_toggle(); break;
+#endif
         default: leds_console(ch); break;
         }
     }
@@ -123,6 +136,7 @@ static void scan_task(void *arg)
             printf("%s RESTORE\n", restore_now ? "down" : "up  ");
             leds_restore(restore_now);
         }
+        ledmode_tick();
         int64_t t0 = esp_timer_get_time();
         bool changed = matrix_tick();
         scan_last_us = (uint32_t)(esp_timer_get_time() - t0);
@@ -152,8 +166,11 @@ static void scan_task(void *arg)
 
 void app_main(void)
 {
-    // blocking stdin: USB Serial/JTAG on the board, UART0 in the Wokwi simulator build
-#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    // console: TinyUSB's CDC port on the board (the USB-C is a keyboard + serial composite
+    // device; boot messages go to UART0 on J4), UART0 in the Wokwi simulator build
+#if USB_KEYBOARD
+    usbkbd_init();
+#elif CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
     usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
     usb_serial_jtag_driver_install(&cfg);
     usb_serial_jtag_vfs_use_driver();
@@ -165,6 +182,9 @@ void app_main(void)
     ESP_LOGI(TAG, "rev 3 bench firmware");
     ch446q_init();          // everything open first
     locks_init();           // then restore saved lock state (may close the shift crosspoint)
+#if USB_KEYBOARD
+    usbkbd_load();          // after locks_init, which initializes NVS
+#endif
     matrix_init();
     leds_init();            // after locks_init, which opens NVS
 
