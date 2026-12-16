@@ -11,8 +11,8 @@ errors or silkscreen warnings.  The JLCPCB order files come out of `tools/fab.py
 SMD part has an in-stock LCSC number, and the placement rotations have been checked part by
 part in JLCPCB's preview.  The dual-spacebar plate is ready to order.**  Nothing has been
 ordered or built yet.
-**Power bodge needed (2026-12-15):** the 128D's keyboard port has no 5 V on D-sub 4, so the
-CH446Q gets no supply.  Leave DB25 pin 4 unconnected in the cable and feed J2 pin 7 from a
+**Power bodge needed on a 128DCR (2026-12-15):** the DCR's keyboard port has no 5 V on D-sub
+4, so the CH446Q gets no supply (the flat C128 has 5 V there; the plastic 128D is unchecked).  Leave DB25 pin 4 unconnected in the cable and feed J2 pin 7 from a
 USB-C power port on the case; the keyboard's own USB-C alone then runs only USB mode and
 flashing.  See [docs/rev3-power-bodge.md](../docs/rev3-power-bodge.md).
 

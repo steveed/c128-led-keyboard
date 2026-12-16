@@ -14,8 +14,8 @@ a direct fit; this version adds what the LED keyboard needs:
   overmold through to reach it, so use a cable whose plug overmold is at least ~15 mm long
   (most are).
 * **A power port**: a 12.2 mm round hole in the rear wall for a USB-C screw panel mount
-  (Adafruit #6153, which has the 5.1 k CC pull-downs a C-to-C charger needs).  Rev 3 needs it:
-  the 128D's port has no 5 V, so the case port feeds J2 pin 7 instead of DB25 pin 4
+  (Adafruit #6153, which has the 5.1 k CC pull-downs a C-to-C charger needs).  Rev 3 needs it on
+  a 128DCR, whose port has no 5 V: the case port feeds J2 pin 7 instead of DB25 pin 4
   ([docs/rev3-power-bodge.md](../docs/rev3-power-bodge.md)).  It sits 57 mm from the DB25's
   center, west of the tray joint (from behind: 9 mm to the right of the tray seam, on the far
   side from the DB25), 2.75 mm below the DB25's center, so the nut clears the floor, the bezel
@@ -187,7 +187,7 @@ the C128 WiFiKey's [`bench/README.md`](https://github.com/steveed/c128-wifikey/b
 | 1 | 1 | GND |
 | 2 | 3 | (no pin on the C128) |
 | 3 | 5 | RESTORE |
-| 4 | 7 | +5 V: leave the DB25 pin 4 wire out, and crimp the case's USB-C power port here instead (rev 3, [docs/rev3-power-bodge.md](../docs/rev3-power-bodge.md)) |
+| 4 | 7 | +5 V: leave the DB25 pin 4 wire out, and crimp the case's USB-C power port here instead (rev 3 on a 128DCR, [docs/rev3-power-bodge.md](../docs/rev3-power-bodge.md)) |
 | 5 | 9 | ROW3 |
 | 6 | 11 | ROW6 |
 | 7 | 13 | ROW5 |
