@@ -3,12 +3,11 @@
 Status: agreed 2026-12-15, nothing drawn yet.  Rev 3 as built is covered by
 [rev3-power-bodge.md](rev3-power-bodge.md); this is what replaces it on the next board.
 
-## The four setups
+## The setups
 
 | # | Setup | 5 V comes from | USB data on J1 |
 |---|---|---|---|
 | 1 | 128D / 128DCR over its DB25 | the keyboard's USB-C (J1): a wall adapter or a PC | none, or USB mode if it's a PC |
-| 2 | 128D / 128DCR over its DB25, battery in the case | 5V IN (J5), from the battery board | free: flashing, USB mode |
 | 3 | Flat C128, internal ribbon | 5V IN (J5), a wire from the flat C128's mainboard | free |
 | 4 | USB keyboard on a PC | J1 | USB keyboard, flashing |
 
@@ -31,7 +30,7 @@ any setup, so the keyboard is wired the same way on every host and no 5 V ever r
 5. **Power-source sense**: resistor dividers from VBUS and from J5's 5 V (ahead of D1, so it reads
    J5 alone) to two free GPIOs (IO39-42 are free).  VBUS sense lets a self-powered board
    connect to a PC only while VBUS is there (setup 4 while running from J5); 5V IN sense
-   tells the firmware it may be on a battery or the C128's supply.
+   tells the firmware it is on the flat C128's supply.
 
 Kept from rev 3: the SS34 OR-ing (about 0.4 V drop, so `+5V_SYS` is about 4.6 V, fine for the
 LDO, the AHCT buffer and the SK6812s), D2 keeping VBUS from being driven back into a PC, and
@@ -45,7 +44,7 @@ F1's 1.1 A.
   apart.
 - **Keyboard unpowered, host on**: the CH446Q only joins lines, and the lock-line and RESTORE
   FETs only pull low, so nothing is driven into the host; no keys reach it either.
-- **Battery and host**: with J2 pin 7 unconnected, the battery cannot feed the 128D's port.
+- **J5 and host**: with J2 pin 7 unconnected, J5's supply cannot feed the 128D's port.
 
 ## Setup 3: the flat C128's 5 V
 
@@ -59,19 +58,13 @@ original or tired supply sags, the symptom is flaky behaviour; the fix is to tur
 
 - Read both sense lines at boot and on change.
 - USB device mode attaches only when VBUS is present.
-- On J5 alone: apply the LED current cap; on a battery the LED command layer's off / dim
-  matters most.  J1's CC pins only have 5.1 k pull-downs, so the board cannot tell a 500 mA
+- On J5 alone (the flat C128's supply): apply the LED current cap.  J1's CC pins only have 5.1 k pull-downs, so the board cannot tell a 500 mA
   port from a 3 A charger; the firmware cap covers both.
 
-## Battery board, simplified
+## No battery
 
-This replaces the earlier plan of feeding the keyboard through J1 with USB data passed through
-a second USB-C:
-
-- one USB-C on the outside of the case, for charging only;
-- a charger that keeps powering the load while charging (BQ24074 / MCP73871 class);
-- a 5 V boost of about 2 A, and the case power switch;
-- a 2-wire lead to J5.
-
-J1 stays free for setup 4 and flashing.  In the case, the battery board's inside USB-C cable to
-J1 becomes the J5 lead, and the lower USB-C opening becomes the charge port.
+Dropped 2026-12-16: a pack in the case lasts a few hours lit or about a day dark, not worth the
+board and the cell.  Rev 3 boards get a USB-C power port on the case instead
+([rev3-power-bodge.md](rev3-power-bodge.md)); on this revision the keyboard's own USB-C does
+that job, since the CH446Q is on `+5V_SYS`, so the case needs only J1's opening.  J5 stays for
+the flat C128's wire.

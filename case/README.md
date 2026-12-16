@@ -175,7 +175,7 @@ the C128 WiFiKey's [`bench/README.md`](https://github.com/steveed/c128-wifikey/b
 | 1 | 1 | GND |
 | 2 | 3 | (no pin on the C128) |
 | 3 | 5 | RESTORE |
-| 4 | 7 | +5 V |
+| 4 | 7 | +5 V: leave the DB25 pin 4 wire out, and crimp the case's USB-C power port here instead (rev 3, [docs/rev3-power-bodge.md](../docs/rev3-power-bodge.md)) |
 | 5 | 9 | ROW3 |
 | 6 | 11 | ROW6 |
 | 7 | 13 | ROW5 |
@@ -199,7 +199,8 @@ the C128 WiFiKey's [`bench/README.md`](https://github.com/steveed/c128-wifikey/b
 | 25 | 24 | CAPS LOCK |
 
 J2 pin 26 is unused.  Pigtail wire colors aren't standard: meter each wire to its DB25 pin
-before crimping, and check +5 V (J2 pin 7) and GND (J2 pin 1) before the first power-up.
+before crimping, and check +5 V (J2 pin 7, from the case's USB-C port) and GND (J2 pin 1)
+before the first power-up.
 
 ## Things to measure before you print
 

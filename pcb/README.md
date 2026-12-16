@@ -12,8 +12,9 @@ SMD part has an in-stock LCSC number, and the placement rotations have been chec
 part in JLCPCB's preview.  The dual-spacebar plate is ready to order.**  Nothing has been
 ordered or built yet.
 **Power bodge needed (2026-12-15):** the 128D's keyboard port has no 5 V on D-sub 4, so the
-CH446Q gets no supply.  Cut conductor 7 of the ribbon and feed the case battery pack's 5 V in on
-`+5V_KB` (F1's pad); USB-C alone then runs only USB mode and flashing.  See [docs/rev3-power-bodge.md](../docs/rev3-power-bodge.md).
+CH446Q gets no supply.  Leave DB25 pin 4 unconnected in the cable and feed J2 pin 7 from a
+USB-C power port on the case; the keyboard's own USB-C alone then runs only USB mode and
+flashing.  See [docs/rev3-power-bodge.md](../docs/rev3-power-bodge.md).
 
 A part-by-part explanation of the circuit is in
 [docs/rev3-circuit-walkthrough.md](../docs/rev3-circuit-walkthrough.md).

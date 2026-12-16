@@ -24,35 +24,54 @@ What that does to rev 3 (from `pcb/C128-keyboard-rev3.kicad_pcb`):
   the lines), so keys reach the C128 by luck, if at all.
 - With no USB-C, nothing runs.
 
-## The bodge
+## The fix: split the power off at the cable
 
-Decided 2026-12-15: the five rev 3 boards are all built as external 128D / 128DCR keyboards
-powered by a battery pack in the case.  The pack's 5 V goes in where the board already expects
-the host's, on `+5V_KB`, and D-sub 4 is never connected to the host.  Nothing on the board is
-cut and D1 stays.
+Decided 2026-12-16 (replacing a battery pack, whose run time wasn't worth it): the board stays
+exactly as designed, and its 5 V input, J2 pin 7 (`+5V_KB`), is fed from a **USB-C power port
+on the case** instead of from the computer.  The cable carries D-sub 4 to J2 pin 7 nowhere: the
+DB25's pin 4 is left unconnected, and J2 pin 7 gets the case port's 5 V.  The CH446Q is fed
+directly, as the host would have fed it; everything else goes through F1 and D1, as designed.
 
-1. **Cut conductor 7 of the ribbon** (J2 pin 7 to D-sub 4), so `+5V_KB` never reaches the
-   host's pin 4.
-2. **Solder the pack's 5 V to F1's `+5V_KB` pad.**  F1 is the 1812 polyfuse on B.Cu at about
-   (204.5, 115.0); its pads are large.  The footprint is mirrored on the back, so find the
-   right pad with a meter: it has continuity to U3 pin 38 and C8, the other pad goes to D1.
-   Alternatively, splice onto the keyboard-side stub of the cut conductor 7.
-3. **Solder the pack's ground** to J3 pin 3 (the external LED header, through-hole, GND), or
-   to C8's ground pad.  Don't rely on the ribbon's ground alone.
-4. **Check the polarity with a meter before connecting.**  U3 and C8 sit on `+5V_KB` ahead of
-   D1, so a reversed lead goes straight into the CH446Q.
-5. **Check with the pack only, before the host:** 5 V on U3 pin 38, about 4.6 V on `+5V_SYS`
-   (after D1), and nothing on D-sub 4 at the far end of the ribbon.
+**The case port.**  Adafruit #6153, a USB-C screw panel mount on a 6-pin JST-PH lead: 5.1 k
+pull-downs on both CC pins, so any C-to-C or A-to-C charger gives 5 V, and it needs a round
+11 to 13.5 mm hole in the rear wall.  A USB-C port gives 5 V unless the device asks for more,
+so the wrong adapter can't reach the board, which a barrel jack couldn't promise.  Use its red
+(5 V) and black (GND) wires; leave D+, D-, CC1 and CC2 unconnected.
 
-What each power source then does:
+**Wiring, with the DB25 pigtail** (case/README.md, *DB25 pigtail insert*; J2's pins in the
+Dupont housing):
 
-- **Pack:** everything, including the CH446Q, so keys reach the 128D.
-- **Pack and USB-C** (a PC for flashing or USB mode): D1 and D2 keep the two apart, and D2
-  keeps the pack from feeding the PC.
-- **USB-C alone:** the ESP32, the LEDs and USB keyboard mode run, but the CH446Q has no
-  supply, so keys do not reliably reach a C128.  Fine for flashing and USB mode on a PC; not a
-  way to run a 128D.  (Bridging D1 would fix that, at the cost of joining the pack straight to
-  `+5V_SYS`; not done on these boards.)
+1. Leave the pigtail's DB25 pin 4 wire out of the housing; insulate its end.
+2. Crimp the port's red wire into housing position 7 (J2 pin 7).
+3. Join the port's black wire to the DB25 pin 1 wire before the crimp in position 1 (J2 pin 1,
+   GND), or take it to J3 pin 3 or J4 pin 3 on the board.
+
+**With an IDC ribbon instead:** cut conductor 7 between the two connectors, splice the red wire
+onto the keyboard-side end, and splice the black wire into conductor 1 (a window in its
+insulation, without cutting it) or take it to J3 pin 3.
+
+**Current.**  The board's whole draw now runs on J2 pins 7 and 1: one Dupont pin or ribbon
+conductor each, good for about 1 A.  The firmware's 500 mA LED cap plus about 50 mA for the
+ESP32 stays well inside that; keep the cap under about 800 mA.  F1 (1.1 A) is the backstop.
+
+**Check before the first power-up**, with the 128D unplugged: about 5 V on U3 pin 38 and on
+J2 pin 7, about 4.6 V on `+5V_SYS` (after D1), and nothing on DB25 pin 4.
+
+What each source then does:
+
+- **Case port:** everything, including the CH446Q, so keys reach the 128D.
+- **Case port and the keyboard's USB-C** (a PC for the console, flashing or USB mode): D1 and D2
+  keep the two apart, and D2 keeps the case port from feeding the PC.  Plug the case port in
+  first, or both together: the firmware clears the CH446Q only at boot, so a CH446Q powered
+  after the ESP32 can start with stray switches closed (`x` in the console clears them).
+- **The keyboard's USB-C alone:** the ESP32, the LEDs and USB keyboard mode run, but the CH446Q
+  has no supply, so keys don't reach a C128.
+
+**The first board (2026-12-15)** was tested before this, with J2 pin 7 pulled from its header
+and a charger lead on F1's outer pad (the `+5V_KB` end, away from D1; both pads beep to U3
+pin 38 through the polyfuse, so tell them apart by the layout) and ground on J2 pin 1.  It
+worked on the 128D.  To convert it, solder a header pin back into J2 pin 7 and take the lead
+off F1.
 
 ## The next revision
 
