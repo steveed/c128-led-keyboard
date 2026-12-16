@@ -9,9 +9,15 @@ CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 
-# console on the native USB port (USB Serial/JTAG), so one cable does flashing and logging
-CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# The native USB port is a TinyUSB composite device (main/usbkbd.c): a HID keyboard plus a
+# CDC serial port the console moves to once the app starts.  Boot messages go to UART0 (J4 on
+# the board).  Flashing: the console's B command restarts into download mode on the same
+# cable (make flash does it), or hold BOOT and tap RESET.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_TINYUSB_CDC_ENABLED=y
+CONFIG_TINYUSB_CDC_COUNT=1
+CONFIG_TINYUSB_HID_COUNT=1
 
 # 240 MHz, plenty for a 1 kHz scan plus the LED engine later
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y

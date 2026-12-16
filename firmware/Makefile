@@ -8,7 +8,7 @@
 #   make sim-test     run wokwi/smoke.scenario.yaml against the simulator build (CI-style pass/fail)
 #   make test         host tests: the LED engine (both boards), with the container's gcc
 #   make menuconfig   ESP-IDF configuration UI
-#   make flash        write bootloader + partitions + app over the devkit's USB port (BUILD=build-rev3 for rev 3)
+#   make flash        write bootloader + partitions + app over the USB port (BUILD=build-rev3 for rev 3)
 #   make monitor      serial console at 115200 (quit: ctrl-a then k)
 #   make clean
 
@@ -55,11 +55,13 @@ $(ESPTOOL):
 	python3 -m venv $(VENV)
 	$(VENV)/bin/pip install --quiet esptool
 
-# The build's own list: bootloader, partition table and the app.
+# The build's own list: bootloader, partition table and the app.  Without PORT= on the command
+# line, tools/download_port.py finds the board and, if the firmware is running, sends its
+# console B to restart it into download mode first.
+FLASH_PORT = $(if $(filter command line,$(origin PORT)),$(PORT),$$($(abspath $(VENV))/bin/python $(abspath tools/download_port.py)))
 flash: $(ESPTOOL)
-	@test -n "$(PORT)" || (echo "no /dev/cu.usbmodem* or usbserial* found; plug the devkit in, or pass PORT=" && exit 1)
 	@test -f $(BUILD)/flash_args || (echo "no $(BUILD)/flash_args: build first" && exit 1)
-	cd $(BUILD) && $(abspath $(ESPTOOL)) --chip esp32s3 --port $(PORT) --baud 921600 write-flash @flash_args
+	cd $(BUILD) && $(abspath $(ESPTOOL)) --chip esp32s3 --port $(FLASH_PORT) --baud 921600 write-flash @flash_args
 
 monitor:
 	@test -n "$(PORT)" || (echo "no /dev/cu.usbmodem* or usbserial* found" && exit 1)
