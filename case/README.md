@@ -12,8 +12,19 @@ a direct fit; this version adds what the LED keyboard needs:
 * **USB-C openings** in the rear wall.  One lines up with J1, the board's USB-C, which sits on
   the board's underside 12 mm inside the wall: the opening (12.6 x 7.2 mm) lets a cable's
   overmold through to reach it, so use a cable whose plug overmold is at least ~15 mm long
-  (most are).  The second, lower one is for a battery board's outside port.
-* **A power bay** in the rear-left corner for the wireless setup in
+  (most are).
+* **A power port**: a 12.2 mm round hole in the rear wall for a USB-C screw panel mount
+  (Adafruit #6153, which has the 5.1 k CC pull-downs a C-to-C charger needs).  Rev 3 needs it:
+  the 128D's port has no 5 V, so the case port feeds J2 pin 7 instead of DB25 pin 4
+  ([docs/rev3-power-bodge.md](../docs/rev3-power-bodge.md)).  It sits 57 mm from the DB25's
+  center, west of the tray joint (from behind: 9 mm to the right of the tray seam, on the far
+  side from the DB25), 2.75 mm below the DB25's center, so the nut clears the floor, the bezel
+  column and the joint, and the connector body clears the board's underside; the model checks
+  each and prints the clearances.  `power_port = false` leaves it out.  **Drilling a case
+  already printed:** mark the center 9 mm from the seam and 9.15 mm below the top edge of the
+  DB25 cutout, drill a 3 mm pilot, then open it to 12 mm with a step drill at low speed (PETG
+  melts and grabs if it gets hot), with a block behind the wall.
+* **A power bay** (off since 2026-12-16; `battery = true` brings it back) in the rear-left corner for the wireless setup in
   the C128 WiFiKey's [`docs/design.md`](https://github.com/steveed/c128-wifikey/blob/main/docs/design.md): four standoffs for a battery board, its
   outside USB-C at the lower opening and a short cable from its inside port up to J1, and a
   low tray for a flat LiPo cell in front of it.  The battery board isn't designed yet, so the
@@ -55,7 +66,7 @@ them after changing parameters.  Both run OpenSCAD in the repo's container.
 
 ![the case from the front](preview.png)
 
-![from behind, without the plate: the DB25 cutout, the two USB-C openings and the power bay](preview_rear.png)
+![from behind, without the plate: the DB25 cutout, the power port and J1's USB-C opening](preview_rear.png)
 
 ## How it goes together
 
@@ -138,9 +149,10 @@ on a textured plate, mostly because I don't have a smooth PETG plate.
 | *or* 1 | DB25 pigtail (molded plug, bare wires), `port_insert.stl`, 2 x M2 x 3 heat-set inserts, 2 x M2 x 5 screws, a zip tie, a 2 x 13 Dupont housing and 25 crimp pins | rear wall, to J2 |
 | 6 | rubber bumper feet, ≤ 12 mm | underside |
 | 1 | USB-C cable, plug overmold ≥ 15 mm | rear wall to J1 (wired use) |
-| 4 | M2.5 x 6 screw (self-tapping into the standoffs) | battery board, if fitted |
-| 1 | short USB-C cable or right-angle adapter | battery board's inside port to J1, if fitted |
-| 1 | foam strip or hook-and-loop tape | holds the cell in its tray, if fitted |
+| 1 | USB-C screw panel mount on a JST-PH lead with 5.1 k CC pull-downs (Adafruit #6153) | rear wall power port, red to J2 pin 7, black to GND |
+| 4 | M2.5 x 6 screw (self-tapping into the standoffs) | battery board, if the bay is turned on |
+| 1 | short USB-C cable or right-angle adapter | battery board's inside port to J1, if the bay is turned on |
+| 1 | foam strip or hook-and-loop tape | holds the cell in its tray, if the bay is turned on |
 
 Assembly order: fit inserts → join tray halves (drop the left half's tongue into the right
 half's pocket; a drop of CA glue on the lap is optional) → lower the plate/PCB onto the pins
