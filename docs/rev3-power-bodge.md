@@ -77,6 +77,26 @@ pin 38 through the polyfuse, so tell them apart by the layout) and ground on J2 
 worked on the DCR.  To convert it, solder a header pin back into J2 pin 7 and take the lead
 off F1.
 
+## Or: put 5 V on the DCR's pin 4
+
+The other way round: change the DCR, not the keyboard.  With 5 V on its DB25's pin 4, a DCR
+behaves like the flat C128, and rev 3 runs as designed on a plain DB25 cable with no case port.
+
+- **Free pin 4.**  Inside the DCR, cut pin 4's leg at the DB25's board-side, bend it clear of
+  its pad, and solder the new lead to it.  Pin 4 measures open, but cutting it means not having
+  to trust that its pad goes nowhere.
+- **Take 5 V straight from the power supply**, at its connector to the mainboard, not from a
+  trace on the board.  Ground needs no new wire: the DB25's pin 1 already is.
+- **Fuse the lead**: an inline fuse holder in the wire, close to the supply end, with a 1 A
+  fuse.  The lead now runs from the supply out through the keyboard cable, so a short anywhere
+  past it would otherwise go straight across the DCR's 5 V; the keyboard's F1 only protects
+  the keyboard.  The board draws about 0.6 A with the 500 mA LED cap.
+- **Check before plugging in a keyboard**: DCR on, nothing plugged in, about 5 V between DB25
+  pins 4 and 1, and no other DB25 pin at 5 V from a stray bridge.
+
+Other keyboards don't mind: the flat C128 has 5 V on the same pin for its own keyboard, and a
+rev 3 board with the case port also works, since D1 keeps the two supplies apart.
+
 ## The next revision
 
 The fix and the new 5V IN header are planned in [power-next-rev.md](power-next-rev.md): J2
