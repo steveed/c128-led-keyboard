@@ -25,7 +25,7 @@ static const char *TAG = "leds";
 
 #define FRAME_MS     20
 #define SAVE_AFTER_MS 2000
-#define CFG_VERSION  2        // 2: lock_bri added
+#define CFG_VERSION  3        // 2: lock_bri added; 3: master_bri
 
 typedef struct { uint8_t version; led_settings_t s; } saved_t;
 
@@ -118,9 +118,9 @@ void leds_restore(bool down) { post(LED_RESTORE, down); }
 
 void leds_dump(void)
 {
-    printf("leds: pattern %d %s, brightness %d, speed %d; key action %d %s, brightness %d; "
+    printf("leds: master brightness %d; pattern %d %s, brightness %d, speed %d; key action %d %s, brightness %d; "
            "lock brightness %d; cap %d mA (now ~%lu mA), %d LEDs\n",
-           cfg.pattern, LED_PATTERN_NAMES[cfg.pattern], cfg.pattern_bri, cfg.speed,
+           cfg.master_bri, cfg.pattern, LED_PATTERN_NAMES[cfg.pattern], cfg.pattern_bri, cfg.speed,
            cfg.action, LED_ACTION_NAMES[cfg.action], cfg.action_bri, cfg.lock_bri, cfg.cap_ma,
            (unsigned long)last_ma, cfg.count);
 }
@@ -135,6 +135,8 @@ bool leds_console(int ch)
     case '-': if (cfg.pattern_bri > 1) cfg.pattern_bri--; break;
     case ']': cfg.action_bri++; break;
     case '[': if (cfg.action_bri > 1) cfg.action_bri--; break;
+    case '*': cfg.master_bri++; break;
+    case '/': if (cfg.master_bri > 1) cfg.master_bri--; break;
     case '}': cfg.lock_bri++; break;
     case '{': if (cfg.lock_bri > 1) cfg.lock_bri--; break;
     case '>': cfg.speed++; break;

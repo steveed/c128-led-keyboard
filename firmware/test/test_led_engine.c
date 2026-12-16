@@ -141,6 +141,23 @@ static void test_locks_and_strobe(void)
     CHECK(f[3 * far] > f[3 * far + 1], "40-column strobe not green (G %d R %d)", f[3 * far], f[3 * far + 1]);
 }
 
+static void test_master_dims_all(void)
+{
+    led_settings_t s;
+    led_defaults(&s);
+    s.pattern = 1;                          // white
+    s.pattern_bri = 10;
+    led_locks_t lk = {true, false, false};
+    engine_reset(1);
+    run(&s, lk, 20, 100);
+    int bg = lit(LED_CHAIN_LEN - 1), lock = lit(LED_LOCK_SHIFT);
+    s.master_bri = 8;
+    engine_reset(1);
+    run(&s, lk, 20, 100);
+    CHECK(lit(LED_CHAIN_LEN - 1) < bg && lit(LED_CHAIN_LEN - 1) > 0, "master does not dim the pattern");
+    CHECK(lit(LED_LOCK_SHIFT) < lock && lit(LED_LOCK_SHIFT) > 0, "master does not dim the lock LEDs");
+}
+
 static void test_patterns_move(void)
 {
     for (int p = 3; p < LED_PATTERNS; p++) {
@@ -184,6 +201,7 @@ int main(void)
     test_hold();
     test_ripple_spreads();
     test_locks_and_strobe();
+    test_master_dims_all();
     test_patterns_move();
     test_long_uptime();
     printf("%s: %s (%d LEDs)\n", BOARD_NAME, failures ? "FAILED" : "ok", LED_CHAIN_LEN);

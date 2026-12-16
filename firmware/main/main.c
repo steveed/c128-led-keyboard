@@ -7,6 +7,7 @@
 //   S  toggle SHIFT LOCK   C  toggle CAPS LOCK   8  toggle 40/80   R  press RESTORE 100 ms
 //   r  RUN/STOP + RESTORE  B  restart into download mode (for flashing over USB-C)
 // LEDs (until the SHIFT LOCK command layer exists):
+//   * / /  master brightness (everything together)
 //   p / o  next / previous pattern    + / -  pattern brightness    > / <  speed
 //   a  next key action                ] / [  key-action brightness    } / {  lock LED brightness
 //   M / m  current cap +/- 50 mA      N / n  LED count +/- 1       z  LED defaults   l  show
@@ -92,7 +93,7 @@ static void console_task(void *arg)
         int ch = getchar();
         if (ch < 0) { clearerr(stdin); vTaskDelay(pdMS_TO_TICKS(10)); continue; }
         switch (ch) {
-        case '?': printf("? d x S C 8 R r B | leds: p o + - > < a ] [ } { M m N n z l\n"); break;
+        case '?': printf("? d x S C 8 R r B | leds: * / p o + - > < a ] [ } { M m N n z l\n"); break;
         case 'd': dump(); break;
         case 'x': ch446q_reset(); locks_reapply(); printf("crosspoint cleared\n"); break;
         case 'S': locks_toggle(LOCK_SHIFT); break;

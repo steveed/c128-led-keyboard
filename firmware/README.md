@@ -82,6 +82,7 @@ Single characters over the USB console:
 | `r` | RUN/STOP + RESTORE |
 | `x` | open every crosspoint, then re-apply SHIFT LOCK |
 | `B` | restart into download mode, for flashing over the USB-C (`make flash` sends it) |
+| `*` `/` | master brightness up / down (1-16): scales everything below together |
 | `p` `o` | next / previous LED pattern |
 | `+` `-` | pattern brightness up / down (1-16) |
 | `>` `<` | animation speed up / down (1-10) |
@@ -117,7 +118,7 @@ close it.
 ## LED engine
 
 `leds.c` draws a frame every 20 ms and sends it down the SK6812 chain (`PIN_LED_DATA`, through
-the 74AHCT1G125 to 5 V).  `led_engine.c` builds each frame in four layers:
+the 74AHCT1G125 to 5 V).  `led_engine.c` builds each frame in five steps:
 
 1. **Pattern**, at pattern brightness: 0 off, 1 white, 2 Commodore blue, 3 rainbow (across
    the board), 4 rainbow wave, 5 color cycle, 6 breathe, 7 scanner, 8 twinkle, 9 rain,
@@ -128,7 +129,9 @@ the 74AHCT1G125 to 5 V).  `led_engine.c` builds each frame in four layers:
    lights too, though it isn't in the matrix.
 3. **Locks**: the SHIFT LOCK, CAPS LOCK and 40/80 keys' own LEDs light white while locked, at their own brightness, and
    toggling 40/80 strobes the board green (40 columns) or gray (80), as on the BlingBox.
-4. **Gamma and the current cap**: the estimated chain current (about 12 mA per color at full,
+4. **Master brightness** (1-16, default 16 = as set) scales the three layers above
+   together, so one setting dims the whole board and keeps their balance.
+5. **Gamma and the current cap**: the estimated chain current (about 12 mA per color at full,
    0.6 mA idle per LED) is held under the cap by scaling the whole frame.  The default cap is
    500 mA; full white on all 92 LEDs would be over 3 A.
 

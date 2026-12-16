@@ -1,11 +1,12 @@
 // The LED engine's frame maths.  See led_engine.h.
 //
-// A frame is built in four layers, in linear 0-255 color:
+// A frame is built in five steps, in linear 0-255 color:
 //   1. the pattern, at pattern brightness;
 //   2. key actions on top (a flash, a ripple, ...), at key-action brightness;
 //   3. the lock keys' own LEDs, lit while their lock is on, and the 40/80 strobe (the whole
 //      board flashes green for 40 columns, gray for 80, when the key is toggled);
-//   4. gamma, then the current cap: if the estimated chain current is over s->cap_ma the
+//   4. the master brightness, which scales layers 1-3 together;
+//   5. gamma, then the current cap: if the estimated chain current is over s->cap_ma the
 //      whole frame is scaled down, so the cap holds whatever the pattern does.
 #include <math.h>
 #include <string.h>
@@ -111,6 +112,7 @@ void led_defaults(led_settings_t *s)
     s->cap_ma = 500;
     s->count = LED_CHAIN_LEN;
     s->lock_bri = 8;           // an indicator, not a light: well under the key flashes
+    s->master_bri = LED_LEVELS;
 }
 
 void led_clamp(led_settings_t *s)
@@ -124,6 +126,7 @@ void led_clamp(led_settings_t *s)
     s->cap_ma = CLAMP(s->cap_ma, 50, 3000);
     s->count = CLAMP(s->count, 1, LED_MAX);
     s->lock_bri = CLAMP(s->lock_bri, 1, LED_LEVELS);
+    s->master_bri = CLAMP(s->master_bri, 1, LED_LEVELS);
 #undef CLAMP
 }
 
@@ -254,6 +257,9 @@ uint32_t engine_frame(const led_settings_t *s, led_locks_t locks, uint32_t now_m
     float t = anim_t;
     uint8_t pb = led_level_scale(s->pattern_bri), ab = led_level_scale(s->action_bri);
     uint8_t lb = led_level_scale(s->lock_bri);
+    // master: linear steps.  It multiplies values that are already in perceptual (pre-gamma)
+    // terms, so linear here looks even; the square law would crush the middle of the range.
+    uint8_t mb = (uint8_t)(255 * s->master_bri / LED_LEVELS);
 
     // 40/80 strobe on a change of the 40/80 lock
     if (have_locks && locks.col80 != prev_locks.col80) {
@@ -321,6 +327,7 @@ uint32_t engine_frame(const led_settings_t *s, led_locks_t locks, uint32_t now_m
             for (int k = 0; k < 3; k++) c[k] = mix(c[k], (uint8_t)(v[k] * ab / 255), strobe_k);
         }
 
+        for (int k = 0; k < 3; k++) c[k] = (uint8_t)(c[k] * mb / 255);
         grb[3 * i + 0] = gamma8[c[1]];
         grb[3 * i + 1] = gamma8[c[0]];
         grb[3 * i + 2] = gamma8[c[2]];
