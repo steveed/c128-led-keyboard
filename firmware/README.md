@@ -87,6 +87,7 @@ Single characters over the USB console:
 | `>` `<` | animation speed up / down (1-10) |
 | `a` | next key action |
 | `]` `[` | key-action brightness up / down (1-16) |
+| `}` `{` | lock LED brightness up / down (1-16) |
 | `M` `m` | LED current cap +/- 50 mA |
 | `N` `n` | LED count +/- 1 (the bench strip, or a shorter test chain) |
 | `z` | LED settings back to defaults |
@@ -125,13 +126,13 @@ the 74AHCT1G125 to 5 V).  `led_engine.c` builds each frame in four layers:
    (a ring spreading from the key), 4 cross (the key's row and column), 5 hold (lit while
    held), 6 heat (each press warms the key, blue to red, cooling over seconds).  RESTORE
    lights too, though it isn't in the matrix.
-3. **Locks**: the SHIFT LOCK, CAPS LOCK and 40/80 keys' own LEDs light while locked, and
+3. **Locks**: the SHIFT LOCK, CAPS LOCK and 40/80 keys' own LEDs light white while locked, at their own brightness, and
    toggling 40/80 strobes the board green (40 columns) or gray (80), as on the BlingBox.
 4. **Gamma and the current cap**: the estimated chain current (about 12 mA per color at full,
    0.6 mA idle per LED) is held under the cap by scaling the whole frame.  The default cap is
    500 mA; full white on all 92 LEDs would be over 3 A.
 
-Defaults: rainbow wave at brightness 6, speed 5, flash white at 12, cap 500 mA.  Settings are
+Defaults: rainbow wave at brightness 6, speed 5, flash white at 12, lock LEDs at 8, cap 500 mA.  Settings are
 saved to NVS 2 s after the last change.  Patterns use each LED's place on the board
 (`led_map.h`), so waves and ripples run across the keyboard, not along the chain.  On the
 bench rig the chain is the 60-LED strip from the shopping list, and keys map onto it by

@@ -19,6 +19,7 @@ typedef struct {
     uint8_t  action_bri;       // 1 .. 16
     uint16_t cap_ma;           // current cap for the whole chain
     uint8_t  count;            // LEDs in the chain
+    uint8_t  lock_bri;         // 1 .. 16, the lock keys' own LEDs
 } led_settings_t;
 
 typedef struct {

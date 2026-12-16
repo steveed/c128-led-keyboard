@@ -123,6 +123,11 @@ static void test_locks_and_strobe(void)
     run(&s, lk, 20, 100);
     CHECK(lit(LED_LOCK_SHIFT) > 0, "shift lock LED dark while locked");
     CHECK(lit(LED_LOCK_CAPS) == 0, "caps lock LED lit while unlocked");
+    int dim = lit(LED_LOCK_SHIFT);
+    s.lock_bri = 16;
+    run(&s, lk, 100, 120);
+    CHECK(lit(LED_LOCK_SHIFT) > dim, "lock LED does not follow its brightness");
+    s.lock_bri = 8;
     lk.col80 = true;                        // toggle 40/80: the board strobes gray
     engine_frame(&s, lk, 120, f);
     int far = LED_CHAIN_LEN - 1;

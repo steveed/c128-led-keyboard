@@ -110,6 +110,7 @@ void led_defaults(led_settings_t *s)
     s->action_bri = 12;
     s->cap_ma = 500;
     s->count = LED_CHAIN_LEN;
+    s->lock_bri = 8;           // an indicator, not a light: well under the key flashes
 }
 
 void led_clamp(led_settings_t *s)
@@ -122,6 +123,7 @@ void led_clamp(led_settings_t *s)
     s->action_bri = CLAMP(s->action_bri, 1, LED_LEVELS);
     s->cap_ma = CLAMP(s->cap_ma, 50, 3000);
     s->count = CLAMP(s->count, 1, LED_MAX);
+    s->lock_bri = CLAMP(s->lock_bri, 1, LED_LEVELS);
 #undef CLAMP
 }
 
@@ -251,6 +253,7 @@ uint32_t engine_frame(const led_settings_t *s, led_locks_t locks, uint32_t now_m
     anim_t = fmodf(anim_t + dt * speed_mul(s->speed), ANIM_WRAP);
     float t = anim_t;
     uint8_t pb = led_level_scale(s->pattern_bri), ab = led_level_scale(s->action_bri);
+    uint8_t lb = led_level_scale(s->lock_bri);
 
     // 40/80 strobe on a change of the 40/80 lock
     if (have_locks && locks.col80 != prev_locks.col80) {
@@ -311,7 +314,7 @@ uint32_t engine_frame(const led_settings_t *s, led_locks_t locks, uint32_t now_m
         // lock keys' own LEDs, lit while locked
         if ((i == LED_LOCK_SHIFT && locks.shift) || (i == LED_LOCK_CAPS && locks.caps) ||
             (i == LED_LOCK_4080 && locks.col80))
-            for (int k = 0; k < 3; k++) c[k] = ab;
+            for (int k = 0; k < 3; k++) c[k] = lb;
 
         if (strobe_k) {
             const uint8_t *v = VIC[strobe_80 ? VIC_GRAY : VIC_GREEN];
