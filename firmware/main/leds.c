@@ -6,6 +6,7 @@
 // the flash.
 #include <stdio.h>
 #include <string.h>
+#include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -92,6 +93,14 @@ void leds_init(void)
     engine_reset((uint32_t)esp_timer_get_time() | 1);
     events = xQueueCreate(64, sizeof(uint16_t));
     ESP_ERROR_CHECK(ws2812_init(PIN_LED_DATA, LED_MAX));
+#ifdef PIN_LED_EN
+    // rev 3: Q4 switches the LEDs' 5 V and is off until this pin goes high.  The data line
+    // idles low, so the first LED is not powered through DIN; give the rail ~10 ms to come up
+    // through the soft-start before the first frame.
+    gpio_set_level(PIN_LED_EN, 1);
+    gpio_set_direction(PIN_LED_EN, GPIO_MODE_OUTPUT);
+    vTaskDelay(pdMS_TO_TICKS(10));
+#endif
     xTaskCreate(led_task, "leds", 4096, NULL, 4, NULL);
     ESP_LOGI(TAG, "%d LEDs, pattern %d (%s), cap %d mA", cfg.count, cfg.pattern,
              LED_PATTERN_NAMES[cfg.pattern], cfg.cap_ma);
