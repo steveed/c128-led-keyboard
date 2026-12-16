@@ -125,6 +125,7 @@ static uint8_t usage_of[MATRIX_ROWS][MATRIX_COLS];
 static uint8_t mod_of[MATRIX_ROWS][MATRIX_COLS];
 static volatile bool held[MATRIX_ROWS][MATRIX_COLS];
 static volatile bool enabled = true;     // keys to the PC; off while testing on the C128
+static volatile bool paused;             // LED mode has the keys
 
 static void build_map(void)
 {
@@ -187,7 +188,7 @@ static void report_task(void *arg)
         vTaskDelay(pdMS_TO_TICKS(1));
         if (!tud_mounted()) { sent_once = false; continue; }
         uint8_t mods = 0, keys[6] = {0};
-        if (enabled) build_report(&mods, keys);    // off: an empty report releases anything held
+        if (enabled && !paused) build_report(&mods, keys);    // off: an empty report releases anything held
         if (sent_once && mods == last_mods && memcmp(keys, last_keys, 6) == 0) continue;
         if (tud_suspended()) { tud_remote_wakeup(); continue; }
         if (!tud_hid_ready()) continue;
@@ -219,6 +220,11 @@ void usbkbd_init(void)
     setvbuf(stdout, NULL, _IOLBF, 256);
     xTaskCreate(report_task, "usbkbd", 3072, NULL, 9, NULL);
     ESP_LOGI(TAG, "USB keyboard + console up");
+}
+
+void usbkbd_pause(bool on)
+{
+    paused = on;
 }
 
 void usbkbd_load(void)

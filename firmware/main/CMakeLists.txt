@@ -1,5 +1,5 @@
 set(APP_REQUIRES driver esp_driver_rmt esp_driver_usb_serial_jtag esp_driver_uart nvs_flash esp_timer vfs)
-set(APP_SRCS "main.c" "matrix.c" "ch446q.c" "locks.c" "leds.c" "led_engine.c" "ws2812.c")
+set(APP_SRCS "main.c" "matrix.c" "ch446q.c" "locks.c" "leds.c" "led_engine.c" "ws2812.c" "ledmode.c")
 if(NOT MATRIX_DIRECT_COLUMNS)
     list(APPEND APP_SRCS "usbkbd.c")
 endif()

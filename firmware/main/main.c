@@ -34,6 +34,7 @@
 #include "ch446q.h"
 #include "locks.h"
 #include "leds.h"
+#include "ledmode.h"
 
 static const char *TAG = "c128kb";
 
@@ -46,6 +47,7 @@ static const char *key_name(int r, int c)
 // mirror one physical key change into the host matrix, or handle a lock key
 static void on_key(int r, int c, bool down)
 {
+    if (ledmode_key(r, c, down)) return;     // CTRL + C= + L: the LED command layer
     leds_key(r, c, down);
 #if USB_KEYBOARD
     usbkbd_key(r, c, down);
@@ -134,6 +136,7 @@ static void scan_task(void *arg)
             printf("%s RESTORE\n", restore_now ? "down" : "up  ");
             leds_restore(restore_now);
         }
+        ledmode_tick();
         int64_t t0 = esp_timer_get_time();
         bool changed = matrix_tick();
         scan_last_us = (uint32_t)(esp_timer_get_time() - t0);

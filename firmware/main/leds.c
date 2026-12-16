@@ -39,6 +39,65 @@ static volatile bool blank_tail = true;  // send black past the chain's end (boo
 
 static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
+// LED mode overlay: which setting the number-row bar shows (MENU_OFF: no overlay)
+enum { MENU_OFF, MENU_MASTER, MENU_PATTERN, MENU_SPEED, MENU_ACTION, MENU_ACTION_BRI };
+static volatile int menu = MENU_OFF;
+#define BAR_LEN 16
+static const char *const BAR_KEYS[BAR_LEN] = {"LeftArrow", "1", "2", "3", "4", "5", "6", "7", "8",
+                                              "9", "0", "+", "-", "£", "Clr/Home", "Inst/Del"};
+static const char *const MENU_KEYS[] = {"Crsr-Up", "Crsr-Down", "Crsr-Left", "Crsr-Right"};
+static uint8_t bar_led[BAR_LEN], menu_led[4];
+
+static uint8_t led_named(const char *name)
+{
+    for (int r = 0; r < MATRIX_ROWS; r++)
+        for (int c = 0; c < MATRIX_COLS; c++)
+            if (KEY_NAMES[r][c] && strcmp(KEY_NAMES[r][c], name) == 0) return LED_OF_KEY[r][c];
+    return LED_NONE;
+}
+
+static void put(int led, uint8_t r, uint8_t g, uint8_t b)
+{
+    if (led == LED_NONE || led >= cfg.count) return;
+    frame[3 * led] = g; frame[3 * led + 1] = r; frame[3 * led + 2] = b;
+}
+
+// Drawn over the engine's frame at a fixed level, so it reads at any master brightness.
+static void menu_overlay(void)
+{
+    int n;
+    switch (menu) {
+    case MENU_PATTERN:    n = cfg.pattern + 1; break;
+    case MENU_SPEED:      n = cfg.speed; break;
+    case MENU_ACTION:     n = cfg.action + 1; break;
+    case MENU_ACTION_BRI: n = cfg.action_bri; break;
+    default:              n = cfg.master_bri; break;
+    }
+    for (int i = 0; i < BAR_LEN; i++) {
+        if (i < n) put(bar_led[i], 40, 40, 40);
+        else put(bar_led[i], 0, 0, 0);
+    }
+    for (int i = 0; i < 4; i++) put(menu_led[i], 0, 40, 10);
+}
+
+void leds_menu(bool on)
+{
+    menu = on ? MENU_MASTER : MENU_OFF;
+}
+
+void leds_menu_cmd(int ch)
+{
+    switch (ch) {
+    case '*': case '/': menu = MENU_MASTER; break;
+    case 'p': case 'o': menu = MENU_PATTERN; break;
+    case '>': case '<': menu = MENU_SPEED; break;
+    case 'a':           menu = MENU_ACTION; break;
+    case ']': case '[': menu = MENU_ACTION_BRI; break;
+    default: return;
+    }
+    leds_console(ch);
+}
+
 static void load(void)
 {
     led_defaults(&cfg);
@@ -75,6 +134,7 @@ static void led_task(void *arg)
             engine_key(&cfg, ev & 0x7FFF, ev >> 15, t);
         led_locks_t lk = {locks_get(LOCK_SHIFT), locks_get(LOCK_CAPS), locks_get(LOCK_4080)};
         last_ma = engine_frame(&cfg, lk, t, frame);
+        if (menu != MENU_OFF) menu_overlay();
         int n = cfg.count;
         if (blank_tail) {                 // LEDs past the end keep their last color otherwise
             blank_tail = false;
@@ -92,6 +152,8 @@ void leds_init(void)
     load();
     engine_reset((uint32_t)esp_timer_get_time() | 1);
     events = xQueueCreate(64, sizeof(uint16_t));
+    for (int i = 0; i < BAR_LEN; i++) bar_led[i] = led_named(BAR_KEYS[i]);
+    for (int i = 0; i < 4; i++) menu_led[i] = led_named(MENU_KEYS[i]);
     ESP_ERROR_CHECK(ws2812_init(PIN_LED_DATA, LED_MAX));
 #ifdef PIN_LED_EN
     // rev 3: Q4 switches the LEDs' 5 V and is off until this pin goes high.  The data line

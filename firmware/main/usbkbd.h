@@ -15,6 +15,9 @@ void usbkbd_key(int r, int c, bool down);
 void usbkbd_load(void);
 void usbkbd_toggle(void);
 
+// LED mode: while paused the PC sees no keys held (an empty report), whatever is down.
+void usbkbd_pause(bool on);
+
 // True while a host has the device configured.
 bool usbkbd_mounted(void);
 
