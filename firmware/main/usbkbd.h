@@ -10,6 +10,11 @@ void usbkbd_init(void);
 // One debounced key change at a scanned (row, col).
 void usbkbd_key(int r, int c, bool down);
 
+// Keys to the PC on or off (the console stays up either way), saved in NVS.  Load after NVS
+// is initialized (locks_init).
+void usbkbd_load(void);
+void usbkbd_toggle(void);
+
 // True while a host has the device configured.
 bool usbkbd_mounted(void);
 

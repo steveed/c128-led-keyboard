@@ -9,6 +9,7 @@
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_system.h"
+#include "nvs.h"
 #include "soc/rtc_cntl_reg.h"
 #include "soc/rtc_cntl_struct.h"
 #include "tinyusb.h"
@@ -123,6 +124,7 @@ static const legend_t LEGENDS[] = {
 static uint8_t usage_of[MATRIX_ROWS][MATRIX_COLS];
 static uint8_t mod_of[MATRIX_ROWS][MATRIX_COLS];
 static volatile bool held[MATRIX_ROWS][MATRIX_COLS];
+static volatile bool enabled = true;     // keys to the PC; off while testing on the C128
 
 static void build_map(void)
 {
@@ -184,8 +186,8 @@ static void report_task(void *arg)
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(1));
         if (!tud_mounted()) { sent_once = false; continue; }
-        uint8_t mods, keys[6];
-        build_report(&mods, keys);
+        uint8_t mods = 0, keys[6] = {0};
+        if (enabled) build_report(&mods, keys);    // off: an empty report releases anything held
         if (sent_once && mods == last_mods && memcmp(keys, last_keys, 6) == 0) continue;
         if (tud_suspended()) { tud_remote_wakeup(); continue; }
         if (!tud_hid_ready()) continue;
@@ -217,6 +219,27 @@ void usbkbd_init(void)
     setvbuf(stdout, NULL, _IOLBF, 256);
     xTaskCreate(report_task, "usbkbd", 3072, NULL, 9, NULL);
     ESP_LOGI(TAG, "USB keyboard + console up");
+}
+
+void usbkbd_load(void)
+{
+    nvs_handle_t h;
+    uint8_t v = 1;
+    if (nvs_open("usb", NVS_READONLY, &h) == ESP_OK) { nvs_get_u8(h, "hid", &v); nvs_close(h); }
+    enabled = v;
+    if (!enabled) printf("USB keys off (U turns them on)\n");
+}
+
+void usbkbd_toggle(void)
+{
+    enabled = !enabled;
+    nvs_handle_t h;
+    if (nvs_open("usb", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, "hid", enabled);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+    printf("USB keys %s\n", enabled ? "on" : "off");
 }
 
 void usbkbd_download_mode(void)

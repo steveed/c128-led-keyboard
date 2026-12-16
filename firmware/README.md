@@ -82,6 +82,7 @@ Single characters over the USB console:
 | `r` | RUN/STOP + RESTORE |
 | `x` | open every crosspoint, then re-apply SHIFT LOCK |
 | `B` | restart into download mode, for flashing over the USB-C (`make flash` sends it) |
+| `U` | keys to the PC over USB on / off, saved (the console stays up): turn them off while testing on the C128, so the Mac doesn't type them too |
 | `*` `/` | master brightness up / down (1-16): scales everything below together |
 | `p` `o` | next / previous LED pattern |
 | `+` `-` | pattern brightness up / down (1-16) |
