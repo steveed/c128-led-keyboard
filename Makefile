@@ -7,7 +7,7 @@ PLATE := pcb/plate/plate-dual.kicad_pcb
 BUILD := build
 KICAD := docker compose run --rm kicad kicad-cli
 
-.PHONY: render models adapters liner case clean
+.PHONY: render models adapters liner case shim clean
 
 # 3D models the KiCad library lacks, fetched for the renders rather than kept in the repo.
 # The ESP32-S3-MINI-1U is Espressif's
@@ -47,6 +47,11 @@ $(ADAPTER)/stl/offset_adapter_right.stl: $(ADAPTER)/adapter.scad
 # The printable case (case/): four STLs and the preview, regenerated in the openscad container.
 case:
 	$(MAKE) -C case
+
+# The 1 mm shim sheet under the mid-height switches (printables/shim_sheet/): the generator reads
+# the board file, then the STLs and preview are built in the openscad container.
+shim:
+	$(MAKE) -C printables/shim_sheet
 
 # Bottom liner drawings for a die-cut quote, committed so they need no tools.
 # pcb/tools/gen_liner.py (KiCad's bundled python, for pcbnew) writes the liner board and the

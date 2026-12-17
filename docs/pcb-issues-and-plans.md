@@ -214,6 +214,16 @@ underside of the Mitsumi 2u and spacebar caps at full travel (this is the one pl
 (spacebar 8.9 mm, 2u 7.2 mm tall today) still hold the Cherry insert securely when 1 mm
 shorter.
 
+**Rev 3 LED fit (measured 2026-12-05).**  The Outemu mid-height bottom housing has a
+3.5 mm (side to side) x 2 mm (front to back) LED opening, and at its front edge the housing
+stands 1 mm off the PCB.  The SK6812 MINI is 3.5 x 3.5 mm, so only 2 mm of it fits the
+opening and the rest sits under the housing in that 1 mm gap, short of the LED's height.  With
+the plate at the standard 5 mm (shim or shim sheet, with windows for the LEDs) the switch
+rises 1 mm and the gap becomes about 2 mm, which clears it; the 4 mm shimless position below
+would not.  Confirm with a dry fit on the rev 3 board: the switch must seat without rocking on
+its LED.  The rev 3 sheet, with a test piece to print first, is in
+[printables/shim_sheet](../printables/shim_sheet/README.md).
+
 **The three builds and what each needs.**  The mid-height switch has a standard MX cross
 stem, so MX keycaps fit it directly; the only question is height.
 
