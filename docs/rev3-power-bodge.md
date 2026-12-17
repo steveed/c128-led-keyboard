@@ -99,5 +99,6 @@ rev 3 board with the case port also works, since D1 keeps the two supplies apart
 
 ## The next revision
 
-The fix and the new 5V IN header are planned in [power-next-rev.md](power-next-rev.md): J2
-pin 7 unconnected, the CH446Q on `+5V_SYS`, and F1 and D1 moved to the new header.
+Planned in [power-next-rev.md](power-next-rev.md): the CH446Q moves to `+5V_SYS`, so the
+keyboard's own USB-C runs everything on an unmodified DCR, and J2 pin 7 stays connected
+through F1 and D1, so a flat C128 (and a modified DCR) powers the board through its cable.
