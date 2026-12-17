@@ -341,6 +341,16 @@ Status: checked in the preview on 2026-11-23, every part placed correctly with t
 written (J1, U1, U3, U6, U7, C5 and the diodes carry corrections in `ROT_ADD`); five
 assembled boards quoted at about 500 USD shipped.  J1's CPL position is the middle of its
 pads, not its footprint origin (which sits at the board edge), so the fab turns it in place.
+
+After an order, JLCPCB's engineers may still ask about polarity: on 2026-12-02 they asked about
+the LEDs (C2886570) and sent "Corrected Part Placement" snapshots of both sides.  Confirm two
+things in those snapshots (or on the order's page on the JLCPCB site) before saying yes:
+
+- **Top, the LEDs:** each one's red pin-1 triangle sits on the silkscreen dot (DIN), with their
+  "VDD" label on the pad beside it on the same side.  Check one at each rotation: LED19 (0),
+  LED10 (180) and LED54 (90, Enter).  All 92 were right.
+- **Bottom, U1 (ESP32-S3-MINI-1U):** their pin-1 dot on the module's pin-1 corner.  It shows
+  turned from KiCad's rotation because of its `ROT_ADD` (180); that is expected, not a fault.
 The plate is a separate order: upload `plate/gerbers/plate-dual-gerbers.zip` (made with the
 commands under *Verifying*) as a 1.5 mm single-layer aluminum board; about 50 USD.
 The bottom liner, for flat builds, goes to a die-cut converter as `liner/liner.dxf` with
