@@ -47,7 +47,7 @@
 // *_cuts() modules are always subtracted; anything with "floorf" in it works in the
 // tilted floor frame (see helpers).
 
-part = "assembly"; // ["assembly","tray","bezel","tray_left","tray_right","bezel_left","bezel_right","bezel_joint_test","tray_joint_test","logo_inserts","badge_plate","badge_test","logo_blue","logo_red","badge_test_blue","badge_test_red","badge_letters","badge_test_letters"]
+part = "assembly"; // ["assembly","tray","bezel","tray_left","tray_right","bezel_left","bezel_right","bezel_joint_test","tray_joint_test","logo_inserts","badge_plate","badge_test","logo_blue","logo_red","badge_test_blue","badge_test_red","badge_letters","badge_test_letters","logo_light","logo_light_blue","logo_light_red","corner_test_tray","corner_test_bezel"]
 crop = [];         // optional [x0, y0, x1, y1] (plate coords) to show only a region of the assembly
 show = ["tray", "bezel", "plate"];  // what to include in the assembly view
 
@@ -253,6 +253,31 @@ badge_font    = "Michroma";                 // fonts/Michroma-Regular.ttf (OFL),
 badge_size    = 6.0;                        // text size (cap height is about 0.73 of this)
 logo_d        = 14;                         // the C's outer diameter; the flags reach 0.53 of it past the center
 
+// Lit logo.  logo_light = true moves the case's front wall forward by front_ext (derived below,
+// about 18 mm) so the logo sits in front of the plate's edge, over open tray instead of over the
+// plate.  Under it a light box stands on the floor: the front and side walls, a rear wall just in
+// front of the plate's edge and a right wall, open at the top, white inside if you can.  A short
+// piece of LED strip (two SK6812 / WS2812B at 144 per metre) lies on its floor, wired to J3, and
+// shines about 10 mm up into the insert.  The insert (part="logo_light") is a translucent
+// flange that fills the box's top, with the logo standing up from it through a hole in the
+// bezel, flush with the top; it drops into a recess in the bezel's underside before the bezel
+// goes on, and the box's walls hold it there.  Its face is light_skin of colour, printed with
+// the AMS as logo_light_blue (the C and the upper flag) and logo_light_red (the lower flag), in
+// the insert's frame: load the three as one object.  The gap between the flags stays white.
+// The name's badge moves to the same line.  logo_light = false is
+// the case as before: the logo inlaid in the bezel (badge_inlay, logo_ams) and no extension.
+logo_light    = true;
+light_margin  = 1.5;    // light box interior beyond the logo, front and rear
+light_wall    = 1.2;    // the box's rear and right walls
+light_flange_t = 1.2;   // the insert's flange, in a recess in the bezel's underside
+light_skin    = 0.6;    // colour on the insert's face (0 for an insert in one filament)
+light_clear   = 0.1;    // gap around the insert's logo in the bezel's hole, and its flange in the recess
+light_notch   = [6, 4]; // wire notch at the floor in the box's rear wall and the plate ledge, w x h
+// The extension also leaves room in front of the plate for more bezel columns, screwed from
+// below like the rear ones (M3x8 into heat-set inserts), so the front closes as firmly as the
+// rear.  Placed clear of the light box, the feet, the tray's lap joint and the bezel's half lap.
+front_screws_x = [-130, -80, -30, 60, 120, 180];
+
 $fn = 48;
 
 use <fonts/Michroma-Regular.ttf>
@@ -301,8 +326,18 @@ groups = group_openings ? [
 
 /* ---------------------------------------------------------------- derived */
 
+// lit logo: the light box's interior rear face (its rear wall stands 0.4 in front of the plate's
+// edge), and how far the front wall moves forward so the box's interior, from the bezel skirt's
+// inner face to that rear face, is the logo plus light_margin front and rear
+light_y1  = PY0 - 0.4 - light_wall;
+skirt_in  = 0.2 + skirt_t;                     // the skirt's inner face, in from the cavity wall
+front_ext = logo_light ? logo_d + 2 * light_margin + skirt_in - (light_y1 - (PY0 - plate_gap)) : 0;
+
 cav_x0 = PX0 - plate_gap; cav_x1 = PX1 + plate_gap;
-cav_y0 = PY0 - plate_gap; cav_y1 = PY1 + plate_gap;
+cav_y0 = PY0 - plate_gap - front_ext; cav_y1 = PY1 + plate_gap;
+// the plate's front ledge starts here; with a lit logo it and the side ledges stop short of the
+// light box, so they block no light
+ledge_y0 = logo_light ? PY0 - 1.2 : cav_y0 - 1;
 // how much thicker the walls get so the rounded corners keep `wall` of material outside the
 // cavity's corners: the outer and cavity corner arcs are corner_r and cav_r, and their centers
 // sit diagonal to each other
@@ -341,7 +376,10 @@ function yf(y)  = (y - cav_y0) / cos(tilt);    // plate y -> floor-frame y'
 cbore_depth = case_screw_head_h + screw_recess;
 col_pad_h   = max(0, cbore_depth + cbore_floor - floor_t);
 col_pad_d   = 10;
-col_xy      = concat([for (r = rear_cols) [r[0], rear_col_y]], front_cols);  // all seven bezel columns
+// the extension's front columns, centred between the bezel skirt and the plate's front ledge
+front_screw_y = (cav_y0 + skirt_in + ledge_y0) / 2;
+front_screws  = logo_light ? [for (x = front_screws_x) [x, front_screw_y]] : [];
+col_xy      = concat([for (r = rear_cols) [r[0], rear_col_y]], front_cols, front_screws);  // all the bezel columns
 
 port_z = (zfl(cav_y1) - plate_t) / 2;
 
@@ -370,10 +408,20 @@ if (front_hooks) echo(str("hook tab bending strain ~", round(1000 * 1.5 * hook_t
 echo(str("tray halves: ", tray_split_x - out_x0, " / ", out_x1 - tray_split_x,
          "   bezel halves: ", bezel_split_x + bezel_lap - out_x0, " / ", out_x1 - bezel_split_x));
 
-// badges: centered in the strip between the openings and the bezel's rounded front edge
-badge_y  = (out_y0 + edge_r + main_y0 - key_clear) / 2;
+// badges: centered in the strip between the openings and the bezel's rounded front edge, or
+// with a lit logo, over the light box
+badge_y  = logo_light ? (cav_y0 + skirt_in + light_y1) / 2 : (out_y0 + edge_r + main_y0 - key_clear) / 2;
 logo_cx  = (group_openings ? groups[4][0] : KX0) - key_clear + logo_d / 2;   // main block opening's left edge
 text_x1  = (group_openings ? groups[5][2] : KX1) + key_clear;                // keypad opening's right edge
+
+// the light box's interior: from the cavity's front and left walls to light_y1 and light_x1
+light_x1 = logo_cx + 0.529 * logo_d + light_margin;
+if (logo_light) {
+    echo(str("lit logo: front grows ", front_ext, " mm; light box ", light_x1 - cav_x0, " x ", light_y1 - cav_y0,
+             " mm inside, ", -zfl(badge_y), " mm deep below the plate top under the logo"));
+    assert(logo_cx - logo_d / 2 >= cav_x0 + skirt_in + 0.5, "the lit logo runs into the bezel skirt on the left");
+    for (c = front_cols) assert(c[0] - 3 - 1 >= light_x1 + light_wall || c[0] + 3 + 1 <= cav_x0, "the light box runs into a front column");
+}
 
 // power bay
 bat_y1 = cav_y1 - bat_board_gap;                 // board rear edge
@@ -490,14 +538,73 @@ module badge_plate2d() { offset(r = badge_margin) hull() badge_text2d(); }
 // the name's colour part in place in the bezel (plate coords)
 module badge_letters() { translate([text_x1, badge_y, main_top - inlay_depth]) linear_extrude(inlay_depth) badge_text2d(); }
 
-// badges2d: both badges in place (plate coords)
+// badges2d: both badges in place (plate coords); a lit logo has its own cuts (light_cuts)
 module badges2d() {
-    translate([logo_cx, badge_y]) cbm_logo2d(logo_d);
+    if (!logo_light) translate([logo_cx, badge_y]) cbm_logo2d(logo_d);
     translate([text_x1, badge_y]) badge_text2d();
 }
 module badge_pockets2d() {
-    translate([logo_cx, badge_y]) logo_pocket2d();
+    if (!logo_light) translate([logo_cx, badge_y]) logo_pocket2d();
     translate([text_x1, badge_y]) badge_pocket2d();
+}
+
+// Lit logo (logo_light).  light_boss2d: the logo standing through the bezel, its gaps closed
+// (the C and the flags are 0.06 apart, too little to print); the bezel's hole is that grown by
+// light_clear.  light_flange2d: the insert's flange, the light box's top: from the skirt's
+// inner faces at the front and left (0.2 clear of them) to the middle of the rear and right
+// walls, which hold it up.
+module light_boss2d() { translate([logo_cx, badge_y]) offset(r = -0.3) offset(r = 0.3) cbm_logo2d(logo_d); }
+module light_flange2d() {
+    x0 = cav_x0 + skirt_in + 0.2; y0 = cav_y0 + skirt_in + 0.2;
+    intersection() {
+        translate([x0, y0]) square([light_x1 + light_wall / 2 - x0, light_y1 + light_wall / 2 - y0]);
+        cav2d(skirt_in + 0.2);
+    }
+}
+// light_insert(i), in place (plate coords): 0 the translucent body, 1 the blue face (the C and
+// the upper flag), 2 the red face (the lower flag).  The body is the flange and the logo, less
+// the colour parts; the flags' gap stays body.
+module light_face(i, extra = 0) {
+    translate([logo_cx, badge_y, main_top - light_skin]) linear_extrude(light_skin + extra) logo_colour2d(i);
+}
+module light_insert(i) {
+    if (i == 0) difference() {
+        union() {
+            translate([0, 0, z_top]) linear_extrude(light_flange_t) light_flange2d();
+            translate([0, 0, z_top + light_flange_t - 0.01]) linear_extrude(bezel_t - light_flange_t + 0.01) light_boss2d();
+        }
+        if (light_skin > 0) for (c = [1, 2]) light_face(c, 1);
+    }
+    else if (light_skin > 0) intersection() {
+        light_face(i);
+        translate([0, 0, z_top]) linear_extrude(bezel_t) light_boss2d();
+    }
+}
+// light_cuts: what the bezel gives up: the recess for the flange and the hole for the logo
+module light_cuts() {
+    translate([0, 0, z_top - 1]) linear_extrude(1 + light_flange_t) offset(delta = light_clear) light_flange2d();
+    translate([0, 0, z_top]) linear_extrude(bezel_t + 1) offset(delta = light_clear) light_boss2d();
+}
+// light_box: the box's rear and right walls, from the floor to the wall top, with the front and
+// left walls the cavity's own.  Where the bezel skirt hangs along the side wall the walls stop
+// at the plate's underside.
+module light_box() {
+    difference() {
+        intersection() {
+            translate([0, 0, -120]) linear_extrude(120 + z_top) difference() {
+                translate([cav_x0 - 1, cav_y0 - 1]) square([light_x1 + light_wall - cav_x0 + 1, light_y1 + light_wall - cav_y0 + 1]);
+                translate([cav_x0 - 2, cav_y0 - 2]) square([light_x1 - cav_x0 + 2, light_y1 - cav_y0 + 2]);
+            }
+            above_floor_outside();
+        }
+        translate([0, 0, -plate_t]) linear_extrude(10) difference() { cav2d(-1); cav2d(skirt_in + 0.2); }
+    }
+}
+// where the LED strip's wires come in: a notch at the floor through the box's rear wall and the
+// plate's front ledge, at the box's right end
+module light_notch() {
+    floorf() translate([light_x1 - light_notch[0] - 1, yf(light_y1 - 1), -0.01])
+        cube([light_notch[0], yf(PY0 + 2) - yf(light_y1 - 1), light_notch[1]]);
 }
 
 // logo_inserts: the C and the two flags, laid out to print face down (the bed side is the face,
@@ -592,9 +699,11 @@ module tray_features() {
     }
     // ledges under the plate edges
     if (front_ledge) intersection() {
-        translate([cav_x0, cav_y0 - 1, zfl(cav_y0) - floor_t]) cube([cav_x1 - cav_x0, (PY0 + 1.24) - (cav_y0 - 1), -plate_t - (zfl(cav_y0) - floor_t)]);
+        translate([cav_x0, ledge_y0, zfl(cav_y0) - floor_t]) cube([cav_x1 - cav_x0, (PY0 + 1.24) - ledge_y0, -plate_t - (zfl(cav_y0) - floor_t)]);
         above_floor_outside();
     }
+    // the lit logo's light box
+    if (logo_light) light_box();
     // power bay: standoffs for the battery board, square to the floor, and the cell tray's rim
     if (battery) {
         for (h = bat_holes) floorf() translate([bat_x0 + h[0], yf(bat_y0 + h[1]), -0.6])
@@ -608,10 +717,11 @@ module tray_features() {
             translate([x0 - 2 * bat_rim_t, (y0 + y1 - bat_rim_gap) / 2]) square([x1 - x0 + 4 * bat_rim_t, bat_rim_gap]);
         }
     }
+    side_y0 = logo_light ? ledge_y0 : cav_y0;
     if (side_ledge) intersection() {
         union() {
-            translate([cav_x0 - 1, cav_y0, zfl(cav_y1) - floor_t]) cube([(PX0 + 2.0) - (cav_x0 - 1), cav_y1 - cav_y0, -plate_t - (zfl(cav_y1) - floor_t)]);
-            translate([PX1 - 2.0, cav_y0, zfl(cav_y1) - floor_t]) cube([(cav_x1 + 1) - (PX1 - 2.0), cav_y1 - cav_y0, -plate_t - (zfl(cav_y1) - floor_t)]);
+            translate([cav_x0 - 1, side_y0, zfl(cav_y1) - floor_t]) cube([(PX0 + 2.0) - (cav_x0 - 1), cav_y1 - side_y0, -plate_t - (zfl(cav_y1) - floor_t)]);
+            translate([PX1 - 2.0, side_y0, zfl(cav_y1) - floor_t]) cube([(cav_x1 + 1) - (PX1 - 2.0), cav_y1 - side_y0, -plate_t - (zfl(cav_y1) - floor_t)]);
         }
         above_floor_outside();
     }
@@ -627,6 +737,7 @@ module tray_cuts() {
     // bezel column screws through the floor, counterbored from below
     for (c = rear_cols) column_floor_hole(c[0], rear_col_y);
     for (c = front_cols) column_floor_hole(c[0], c[1]);
+    for (c = front_screws) column_floor_hole(c[0], c[1]);
     // rubber feet
     for (f = feet) floorf() translate([f[0], yf(f[1]), -floor_t - 1]) cylinder(d = foot_d, h = 1 + foot_depth);
     // rear port
@@ -651,6 +762,8 @@ module tray_cuts() {
         cylinder(d = bat_tap_d, h = bat_standoff_h + 1);
     // snap-hook pockets in the front wall and ledge relief behind the tabs
     if (front_hooks) for (x = hook_x) hook_pocket(x);
+    // the LED strip's wires into the lit logo's light box
+    if (logo_light) light_notch();
 }
 
 // rear_opening: a rounded-rectangle hole through the rear wall, w x h, centered on (x, z),
@@ -676,7 +789,8 @@ module hook_pocket(x) {
     translate([x - hook_w / 2 - hook_clear, cav_y0 - hook_pocket_d, zc - hook_clear])
         cube([hook_w + 2 * hook_clear, hook_pocket_d + 0.01, z_roof - (zc - hook_clear)]);
     // relieve the front ledge from the wall face to its inner edge so the tab can hang and flex
-    translate([x - hook_w / 2 - 1, cav_y0 - 0.01, zc - 1])
+    // (with a lit logo the front wall is well in front of the ledge, so there is nothing to relieve)
+    if (!logo_light) translate([x - hook_w / 2 - 1, cav_y0 - 0.01, zc - 1])
         cube([hook_w + 2, (PY0 + 1.24) - cav_y0 + 0.02, -plate_t - (zc - 1)]);
 }
 
@@ -776,6 +890,7 @@ module bezel_cuts() {
         intersection() { cav2d(skirt_t + 0.2); halfplane_y(y_pocket0); }
     // the engraved badges
     if (badges && badge_inlay) translate([0, 0, main_top - inlay_depth]) linear_extrude(inlay_depth + 1) badge_pockets2d();
+    if (badges && logo_light) light_cuts();
     if (badges && !badge_inlay) translate([0, 0, main_top - badge_depth]) linear_extrude(badge_depth + 1) badges2d();
     // shallow pockets over the plate screw heads
     if (head_pocket > 0) for (x = rear_holes_x)
@@ -789,6 +904,8 @@ module bezel_cuts() {
 module bezel_columns() {
     // rear columns through the plate's slots, heat-set inserts
     for (c = rear_cols) bezel_column(c[0], rear_col_y, c[1], deck_under, insert_d, insert_depth);
+    // the extension's front columns, in front of the plate, heat-set inserts
+    for (c = front_screws) bezel_column(c[0], c[1], 8, z_top, insert_d, insert_depth);
     // front columns through the 6.5 mm holes, self tapping
     for (c = front_cols) {
         bezel_column(c[0], c[1], 6.0, z_top, tap_d, 8);
@@ -971,12 +1088,21 @@ module badge_test() {
             bezel();
             translate([0, 0, z_top]) linear_extrude(10) offset(delta = m) translate([text_x1, badge_y]) badge_plate2d();
         }
-        translate([badge_test_dx, -24, 0]) intersection() {
+        if (!logo_light) translate([badge_test_dx, -24, 0]) intersection() {
             bezel();
             translate([logo_cx - logo_d / 2 - m, badge_y - logo_d / 2 - m, z_top]) cube([1.06 * logo_d + 2 * m, logo_d + 2 * m, 10]);
         }
     }
 }
+
+// The lit logo's insert, face down (the bed side is its face), centered on the logo
+module light_insert_frame() { translate([0, 0, main_top]) rotate([180, 0, 0]) translate([-logo_cx, -badge_y, 0]) children(); }
+// corner_test_*: the front-left corner of the tray and the bezel, around the light box and the
+// logo, to try the insert, the LED strip and the light before printing the whole case.  The
+// tray's piece keeps the corner rest and its pin, so the plate's corner can sit on it.
+corner_x1 = light_x1 + light_wall + 6;
+corner_y1 = front_holes[0][1] + 4.5;
+module corner_window() { translate([out_x0 - 1, out_y0 - 1, -200]) cube([corner_x1 - out_x0 + 1, corner_y1 - out_y0 + 1, 400]); }
 
 // test_window: a slab of the model between plate x0 and x1, for the joint test slices
 test_wall_h = 6;        // how much wall the tray test slice keeps above the floor
@@ -989,6 +1115,9 @@ if (part == "assembly") cropped() {
     if (search(["bezel"], show) != [[]]) color("lightsteelblue") { bezel_left(); bezel_right(); }
     if (search(["plate"], show) != [[]]) plate_ref();
     if (search(["insert"], show) != [[]] && rear_port == "db25") color("dimgray") port_insert_placed();
+    if (search(["bezel"], show) != [[]] && logo_light && badges) {
+        color("white") light_insert(0); color("royalblue") light_insert(1); color("red") light_insert(2);
+    }
 }
 else if (part == "tray")        print_tray()  cropped() tray();
 else if (part == "bezel")       print_bezel() cropped() bezel();
@@ -1001,6 +1130,11 @@ else if (part == "bezel_right") bezel_right_frame() cropped() bezel_right();
 else if (part == "badge_letters") bezel_right_frame() badge_letters();
 else if (part == "port_insert") port_insert();
 else if (part == "logo_inserts") logo_inserts();
+else if (part == "logo_light")      light_insert_frame() light_insert(0);
+else if (part == "logo_light_blue") light_insert_frame() light_insert(1);
+else if (part == "logo_light_red")  light_insert_frame() light_insert(2);
+else if (part == "corner_test_tray")  translate([-(out_x0 + corner_x1) / 2, -(out_y0 + corner_y1) / 2, 0]) print_tray() intersection() { tray_left(); corner_window(); }
+else if (part == "corner_test_bezel") translate([-(out_x0 + corner_x1) / 2, (out_y0 + corner_y1) / 2, 0]) print_bezel() intersection() { bezel_left(); corner_window(); }
 else if (part == "badge_plate")  badge_plate();
 else if (part == "badge_test")   badge_test_frame() badge_test();
 else if (part == "badge_test_blue") badge_test_frame() print_bezel() translate([badge_test_dx, -24, 0]) logo_colour(1);
