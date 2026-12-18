@@ -91,7 +91,7 @@ Single characters over the USB console:
 | `]` `[` | key-action brightness up / down (1-16) |
 | `}` `{` | lock LED brightness up / down (1-16) |
 | `M` `m` | LED current cap +/- 50 mA |
-| `N` `n` | LED count +/- 1 (the bench strip, or a shorter test chain) |
+| `N` `n` | LED count +/- 1 (the bench strip, a shorter test chain, or 94 for the case's lit logo on J3) |
 | `z` | LED settings back to defaults |
 | `l` | show the LED settings and the estimated current |
 
@@ -140,7 +140,9 @@ Defaults: rainbow wave at brightness 6, speed 5, flash white at 12, lock LEDs at
 saved to NVS 2 s after the last change.  Patterns use each LED's place on the board
 (`led_map.h`), so waves and ripples run across the keyboard, not along the chain.  On the
 bench rig the chain is the 60-LED strip from the shopping list, and keys map onto it by
-position.
+position.  On rev 3 the two LEDs past the chain (93 and 94, on J3) are the case's lit C=
+logo ([case/README.md](../case/README.md#lit-logo)), placed at the board's front-left; any
+further LEDs past those sit on a line across the middle.
 
 `make test` runs the engine's tests on the host for both boards: dark when off, the cap holds,
 flashes fade, hold holds, ripples spread, lock LEDs and the 40/80 strobe, every animated
