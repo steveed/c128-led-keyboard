@@ -134,6 +134,7 @@ All four parts fit a 256 x 256 mm bed (Bambu P2S / P1S / X1C) with room to spare
 | badge_test | 100 x 18 x 3.6 | as exported (face down); the bezel around the name's pocket |
 | badge_test_letters | 1.2 thick | with badge_test, as one object (AMS) |
 | corner_test_tray, corner_test_bezel | 31 x 38 x 19, 31 x 37 x 5 | as exported; the front-left corner around the light box and the logo |
+| usb_plug, power_plug | 16.6 x 11.2 x 4.7, Ø16.2 x 4.7 | as exported (flange down); blanks for J1's opening or the power port's hole, glued from inside |
 
 Print the two joint tests, `badge_test` and the corner tests first (a few minutes each).  Both halves of each test slice come on
 one plate, 20 mm apart: push them together.  The laps should seat by hand with no force

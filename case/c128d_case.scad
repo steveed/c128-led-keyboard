@@ -47,7 +47,7 @@
 // *_cuts() modules are always subtracted; anything with "floorf" in it works in the
 // tilted floor frame (see helpers).
 
-part = "assembly"; // ["assembly","tray","bezel","tray_left","tray_right","bezel_left","bezel_right","bezel_joint_test","tray_joint_test","logo_inserts","badge_plate","badge_test","logo_blue","logo_red","badge_test_blue","badge_test_red","badge_letters","badge_test_letters","logo_light","logo_light_blue","logo_light_red","corner_test_tray","corner_test_bezel"]
+part = "assembly"; // ["assembly","tray","bezel","tray_left","tray_right","bezel_left","bezel_right","bezel_joint_test","tray_joint_test","logo_inserts","badge_plate","badge_test","logo_blue","logo_red","badge_test_blue","badge_test_red","badge_letters","badge_test_letters","logo_light","logo_light_blue","logo_light_red","corner_test_tray","corner_test_bezel","usb_plug","power_plug"]
 crop = [];         // optional [x0, y0, x1, y1] (plate coords) to show only a region of the assembly
 show = ["tray", "bezel", "plate"];  // what to include in the assembly view
 
@@ -1022,6 +1022,30 @@ if (rear_port == "db25") {
     assert(pi_cable_d + pi_cable_clear + 2 <= db25_cut[1] - 2 * pi_clear, "the cable is too thick for the DB25 cutout");
 }
 
+/* ---------------------------------------------------------------- hole plugs */
+
+// usb_plug / power_plug: blanks for the rear wall's J1 opening and the power port's hole, for a
+// case printed with an opening that ends up unused (the power port, with the cable's USB power
+// branch).  A body that fills the hole, flush with the outside face, on a flange that is glued
+// to the wall's inside face.  They print flange down, as exported.
+plug_clear  = 0.15;     // gap around the body, each side
+plug_flange = 1.2;      // flange thickness
+plug_margin = 2.0;      // how far the flange reaches past the hole
+rear_wall_t = out_y1 - cav_y1;
+module usb_plug() {
+    w = usb_hole[0]; h = usb_hole[1]; r = min(h / 2, 2.5);
+    linear_extrude(plug_flange) rrect(-w / 2 - plug_margin, -h / 2 - plug_margin, w / 2 + plug_margin, h / 2 + plug_margin, r + plug_margin);
+    translate([0, 0, plug_flange - 0.01]) linear_extrude(rear_wall_t + 0.01)
+        rrect(-w / 2 + plug_clear, -h / 2 + plug_clear, w / 2 - plug_clear, h / 2 - plug_clear, r - plug_clear);
+}
+module power_plug() {
+    cylinder(d = power_port_d + 2 * plug_margin, h = plug_flange, $fn = 64);
+    translate([0, 0, plug_flange - 0.01]) cylinder(d = power_port_d - 2 * plug_clear, h = rear_wall_t + 0.01, $fn = 64);
+}
+// the flanges must clear the floor, the plate above and the bezel skirt inside the rear wall
+assert(usb_z + usb_hole[1] / 2 + plug_margin <= -plate_t - 0.5, "the USB plug's flange reaches the plate");
+assert(power_port_z - power_port_d / 2 - plug_margin >= zfl(cav_y1) + 0.5, "the power plug's flange reaches the floor");
+
 /* ---------------------------------------------------------------- reference geometry */
 
 // plate_ref: stand-ins for the steel plate (with its holes, slots and key openings) and the
@@ -1129,6 +1153,8 @@ else if (part == "logo_red")    bezel_left_frame() logo_colour(2);
 else if (part == "bezel_right") bezel_right_frame() cropped() bezel_right();
 else if (part == "badge_letters") bezel_right_frame() badge_letters();
 else if (part == "port_insert") port_insert();
+else if (part == "usb_plug")    usb_plug();
+else if (part == "power_plug")  power_plug();
 else if (part == "logo_inserts") logo_inserts();
 else if (part == "logo_light")      light_insert_frame() light_insert(0);
 else if (part == "logo_light_blue") light_insert_frame() light_insert(1);

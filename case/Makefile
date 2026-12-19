@@ -1,7 +1,7 @@
 # Regenerate the printable STLs and the preview from the OpenSCAD source, in the repo's
 # openscad container (OpenSCAD dev, manifold backend).  `make` here, or `make case` at the top.
 
-PARTS    := tray_left tray_right bezel_left bezel_right port_insert bezel_joint_test tray_joint_test badge_test badge_letters badge_test_letters logo_light logo_light_blue logo_light_red corner_test_tray corner_test_bezel
+PARTS    := tray_left tray_right bezel_left bezel_right port_insert bezel_joint_test tray_joint_test badge_test badge_letters badge_test_letters logo_light logo_light_blue logo_light_red corner_test_tray corner_test_bezel usb_plug power_plug
 STLS     := $(addprefix stl/,$(addsuffix .stl,$(PARTS)))
 OPENSCAD ?= docker compose -f ../docker-compose.yml run --rm -T -w /repo/case openscad openscad
 
