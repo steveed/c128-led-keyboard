@@ -239,7 +239,7 @@ the C128 WiFiKey's [`bench/README.md`](https://github.com/steveed/c128-wifikey/b
 | DB25 pin | J2 pin | signal |
 |---|---|---|
 | 1 | 1 | GND |
-| 2 | 3 | (no pin on the C128) |
+| 2 | 3 | (not used) |
 | 3 | 5 | RESTORE |
 | 4 | 7 | +5 V: leave the DB25 pin 4 wire out, and crimp the case's USB-C power port here instead (rev 3 on a 128DCR, [docs/rev3-power-bodge.md](../docs/rev3-power-bodge.md)) |
 | 5 | 9 | ROW3 |
