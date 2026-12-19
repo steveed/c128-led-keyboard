@@ -7,7 +7,7 @@ PLATE := pcb/plate/plate-dual.kicad_pcb
 BUILD := build
 KICAD := docker compose run --rm kicad kicad-cli
 
-.PHONY: render models adapters liner case shim clean
+.PHONY: render models adapters liner case shim hood clean
 
 # 3D models the KiCad library lacks, fetched for the renders rather than kept in the repo.
 # The ESP32-S3-MINI-1U is Espressif's
@@ -52,6 +52,10 @@ case:
 # the board file, then the STLs and preview are built in the openscad container.
 shim:
 	$(MAKE) -C printables/shim_sheet
+
+# The printed right-angle hood for the keyboard cable's D-sub plug (printables/db25_hood/).
+hood:
+	$(MAKE) -C printables/db25_hood
 
 # Bottom liner drawings for a die-cut quote, committed so they need no tools.
 # pcb/tools/gen_liner.py (KiCad's bundled python, for pcbnew) writes the liner board and the

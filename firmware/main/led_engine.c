@@ -65,10 +65,20 @@ static uint32_t rnd(void)
     return rng;
 }
 
+// The case's lit C= logo (case/README.md): two LEDs on J3, the first two past the chain.  They
+// sit at the logo, in front of the main block's left edge, about 22 mm in front of the spacebar's
+// row: on the map's scale (0-255 over 106 mm, back to front) that is past the board's last row.
+#define LOGO_LEDS 2
+#define LOGO_X    0.0f
+#define LOGO_Y    309.0f
+
 // LED position: the board's map for the chain, a straight line for anything past it
 static void pos(int i, int n, float *x, float *y)
 {
     if (i < LED_CHAIN_LEN) { *x = LED_X[i]; *y = LED_Y[i]; return; }
+#if BOARD_REV3
+    if (i < LED_CHAIN_LEN + LOGO_LEDS) { *x = LOGO_X; *y = LOGO_Y; return; }
+#endif
     *x = n > 1 ? i * 255.0f / (n - 1) : 128;
     *y = 128;
 }

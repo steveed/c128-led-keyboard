@@ -36,14 +36,18 @@ a direct fit; this version adds what the LED keyboard needs:
 * **Finger holes for BOOT and RESET.**  Both buttons face down under the board; a paperclip
   through the two 3.2 mm floor holes presses them, so the ESP32 can be put into download mode
   without opening the case.
-* **Badges.**  The Commodore C= logo sits in the bezel top at the lower left, under the main
-  block, and "C128 LEDBoard" at the lower right, under the keypad, printed in colour as part of
-  the bezel with an AMS.  Each has a 1.2 mm pocket in its own shape on the bezel's face, filled
-  by colour parts exported in the bezel half's position: `logo_blue.stl` (the C and the upper
-  flag) and `logo_red.stl` (the lower flag) with `bezel_left.stl`, and `badge_letters.stl`
-  with `bezel_right.stl`.  Load a bezel half and its colour parts at once, say yes when Bambu
-  Studio asks to load them as one object with multiple parts, and give each part its
-  filament.  Without an AMS: `logo_ams = false` gives the logo a pocket with `inlay_clear`
+* **A lit C= logo** at the lower left, in front of the main block: a separate translucent
+  part with two LEDs under it.  See *Lit logo* below.  The front of the case is 18 mm deeper
+  than the original to make room for it, which also makes room for six more screws along the
+  front.
+* **Badges.**  "C128 LEDBoard" sits at the lower right, under the keypad, on the same line as
+  the logo, printed in colour as part of the bezel with an AMS: a 1.2 mm pocket in the
+  letters' shape on the bezel's face, filled by `badge_letters.stl`, exported in
+  `bezel_right.stl`'s position.  Load the bezel half and the letters at once, say yes when
+  Bambu Studio asks to load them as one object with multiple parts, and give each part its
+  filament.  With `logo_light = false` the logo goes back to an unlit inlay the same way
+  (`part="logo_blue"` and `"logo_red"` with `bezel_left`).  Without an AMS: `logo_ams = false`
+  gives an unlit logo a pocket with `inlay_clear`
   around it and `part="logo_inserts"` glue-in pieces, and `text_ams = false` gives the name
   a rounded pocket and `part="badge_plate"`, a glue-in plate with raised letters (change
   filament at 1.2 mm).  `badge_inlay = false` gives plain 0.7 mm engravings instead.
@@ -54,8 +58,8 @@ a direct fit; this version adds what the LED keyboard needs:
   0.5 mm at `badge_size = 6`, fine for a 0.4 mm nozzle.
 * **Softer edges.**  The vertical corners are 12 mm instead of 6, the cavity's corners are
   rounded to 6 mm to match (the most that clears the plate's square corners), and the walls
-  thicken by about 1 mm so the corners keep the full wall thickness; the footprint is now about
-  412 x 149 mm.  The bezel's top edge
+  thicken by about 1 mm so the corners keep the full wall thickness; the footprint is about
+  412 x 149 mm before the lit logo's extension (412 x 167 with it).  The bezel's top edge
   and the tray's bottom edge are rounded instead of chamfered.  Both rounds are on the bed
   side of their prints, so they turn into a 45 deg chamfer where a quarter round would
   overhang more than that: rounded to the eye, still printable without supports.
@@ -86,10 +90,12 @@ them after changing parameters.  Both run OpenSCAD in the repo's container.
   sit on pins and are clamped by the bezel.
 * Four snap tabs on the bezel's front skirt click into pockets in the tray's front wall (see
   *Front snap hooks* below); press the front edge down until they click, lift firmly to release.
-* The bezel has seven columns hanging from its underside.  Five pass through the slots and
+* The bezel has thirteen columns hanging from its underside.  Five pass through the slots and
   notches already cut in the plate's rear edge and two pass through the Ø6.5 holes in the
-  front corners.  All seven are screwed from underneath through the floor, so no fasteners
-  are visible from above.
+  front corners.  Six more stand in front of the plate, in the strip the lit logo's extension
+  adds (`front_screws_x`), so the front is held down along its length, not only at the
+  corners and by the snap tabs.  All thirteen are screwed from underneath through the floor,
+  so no fasteners are visible from above.
 * The four plate screws use wafer / ultra-low-profile heads (≤ 0.9 mm tall) which sit in
   0.9 mm pockets in the bezel underside, so the bezel top is one flat plane and prints
   face-down without supports.  A 1.2 mm skirt drops into the 2 mm gap between the plate edge
@@ -103,7 +109,8 @@ them after changing parameters.  Both run OpenSCAD in the repo's container.
   each bezel half bridges the tray joint.  Once the plate is screwed down the
   steel plate is the structural spine — the printed parts just hang off it.
 * The floor is tilted 5° relative to the plate, so the case is 19.5 mm tall at the front and
-  32.5 mm at the rear.  Overall footprint is 412 x 149 mm.
+  34 mm at the rear (32.5 without the lit logo's extension: the floor keeps its slope from the
+  new front wall).  Overall footprint is 412 x 167 mm (412 x 149 without it).
 * The rear wall has a standard DB25 panel-connector cutout (47.04 mm hole spacing) at
   x ≈ 43 mm, directly behind the FFC connector on the PCB.  Set `rear_port = "cable"` for a
   plain 9 mm grommet hole instead, or `"none"`.
@@ -115,18 +122,21 @@ All four parts fit a 256 x 256 mm bed (Bambu P2S / P1S / X1C) with room to spare
 
 | part | size (mm) | orientation |
 |---|---|---|
-| tray_left | 198 x 150 x 29 | as exported (floor down) |
-| tray_right | 222 x 150 x 29 | as exported (floor down) |
-| bezel_left | 233 x 149 x 27 | as exported (top face down) |
-| bezel_right | 187 x 149 x 27 | as exported (top face down); support under the lap shelf at the split |
-| bezel_joint_test | 44 x 149 x 5 (both pieces) | as exported; a slice across the bezel joint (support the lap shelf) |
-| tray_joint_test | 42 x 150 x 9 (both pieces) | as exported; a slice across the tray joint |
-| logo_blue, logo_red | 1.2 thick | with bezel_left, as one object (AMS); the logo's two colours |
+| tray_left | 198 x 169 x 30 | as exported (floor down) |
+| tray_right | 222 x 169 x 30 | as exported (floor down) |
+| bezel_left | 233 x 167 x 28 | as exported (top face down) |
+| bezel_right | 187 x 167 x 28 | as exported (top face down); support under the lap shelf at the split |
+| bezel_joint_test | 44 x 167 x 5 (both pieces) | as exported; a slice across the bezel joint (support the lap shelf) |
+| tray_joint_test | 42 x 168 x 9 (both pieces) | as exported; a slice across the tray joint |
+| logo_light | 19 x 17 x 3.6 | as exported (face down), translucent white or natural PETG |
+| logo_light_blue, logo_light_red | 0.6 thick | with logo_light, as one object (AMS); the logo's two colours |
 | badge_letters | 1.2 thick | with bezel_right, as one object (AMS); the name's colour |
-| badge_test | 82 x 44 x 3.6 (both pieces) | as exported (face down); the bezel around the two badge pockets |
-| badge_test_blue, badge_test_red, badge_test_letters | 1.2 thick | with badge_test, as one object (AMS) |
+| badge_test | 100 x 18 x 3.6 | as exported (face down); the bezel around the name's pocket |
+| badge_test_letters | 1.2 thick | with badge_test, as one object (AMS) |
+| corner_test_tray, corner_test_bezel | 31 x 38 x 19, 31 x 37 x 5 | as exported; the front-left corner around the light box and the logo |
+| usb_plug, power_plug | 16.6 x 11.2 x 4.7, Ø16.2 x 4.7 | as exported (flange down); blanks for J1's opening or the power port's hole, glued from inside |
 
-Print the two joint tests and `badge_test` first (a few minutes each).  Both halves of each test slice come on
+Print the two joint tests, `badge_test` and the corner tests first (a few minutes each).  Both halves of each test slice come on
 one plate, 20 mm apart: push them together.  The laps should seat by hand with no force
 and no visible play.  If they're tight, raise `joint_clear` (0.15 -> 0.2).  If they're loose,
 lower it (0.1).  Then rebuild and print the halves.
@@ -145,6 +155,9 @@ on a textured plate, mostly because I don't have a smooth PETG plate.
 | 5 | M3 x 8 socket cap | floor → rear bezel columns.  Heads sit 0.5 mm inside the underside; for button heads set `case_screw_head_h = 1.65` |
 | 5 | M3 heat-set insert, Ø4 hole | rear bezel columns |
 | 2 | M3 x 8 socket cap | floor → front bezel columns (self-tapping into a 2.6 mm hole; the columns are only 6 mm dia) |
+| 6 | M3 x 8 socket cap + M3 heat-set insert, Ø4 hole | floor → the extension's front columns, in front of the plate |
+| 1 | SK6812 or WS2812B strip, 144 LEDs/m (≤ 12 mm wide), 2 LEDs cut off it | the logo's light box, on its floor |
+| 1 | three-wire lead, ~25 cm, and a 3-pin socket for J3 | J3 (5 V, data, GND) to the strip's input end |
 | 1 | DB25 panel-mount connector + 2 x 4-40 jack screws | rear wall |
 | *or* 1 | DB25 pigtail (molded plug, bare wires), `port_insert.stl`, 2 x M2 x 3 heat-set inserts, 2 x M2 x 5 screws, a zip tie, a 2 x 13 Dupont housing and 25 crimp pins | rear wall, to J2 |
 | 6 | rubber bumper feet, ≤ 12 mm | underside |
@@ -158,8 +171,49 @@ Assembly order: fit inserts → join tray halves (drop the left half's tongue in
 half's pocket; a drop of CA glue on the lap is optional) → lower the plate/PCB onto the pins
 and bosses, fit the four rear wafer-head screws → route the cable → glue the two bezel halves
 (a thin bead on the right half's lap, lay both halves face-down on a flat surface and slide
-the left half's lap over it so the tops are flush, and wipe the squeeze-out before it sets) → lay the bezel on, columns through the plate slots, press the front
-until the four hooks click → seven screws from below → feet.
+the left half's lap over it so the tops are flush, and wipe the squeeze-out before it sets) → stick the logo's LED strip in its box and run its lead to J3 →
+drop the logo insert into its recess in the bezel's underside (the bezel face down) → lay the
+bezel on, columns through the plate slots, press the front until the four hooks click →
+thirteen screws from below → feet.
+
+## Lit logo
+
+The C= logo is its own part, `logo_light.stl`, lit from below by two LEDs on J3, the external
+LED header at the end of the board's LED chain.
+
+* **Why the case is deeper.**  Under the old logo position is the plate, 0.3 mm below the
+  bezel, so no light could reach it.  `logo_light = true` moves the front wall 18 mm forward
+  (`front_ext`, derived from the logo's size), so the logo sits in front of the plate's edge
+  over open tray, 13 mm above the floor.
+* **The light box.**  Under the logo, walls rise from the floor to the bezel: the case's own
+  front and left walls, a rear wall 0.4 mm in front of the plate's edge, and a right wall.
+  The inside is about 20 x 18 mm.  The plate's front ledge and left side ledge stop short of
+  it.  A 6 x 4 mm notch at the floor in its rear wall, at the right end, lets the strip's
+  wires in from under the board.  A white or light filament for the tray, or a strip of white
+  tape inside the box, makes it brighter.
+* **The insert.**  A flange the size of the box's top, 1.2 mm thick, sits in a recess in the
+  bezel's underside, and the logo stands up from it through a hole in the bezel (0.1 mm
+  clear all round), flush with the top.  Drop it in with the bezel face down; the box's rear
+  and right walls hold it up once the bezel is on, so it needs no glue.  Print it face down
+  in a translucent white or natural PETG.  The top 0.6 mm is colour: load `logo_light.stl`,
+  `logo_light_blue.stl` and `logo_light_red.stl` as one object and give the two colour parts
+  blue and red.  Thin coats of colour let the light through; the gap between the two flags
+  stays white and lights up as a line.  `light_skin = 0` leaves the colour out, for an
+  insert in one filament.
+* **The LEDs.**  Two LEDs cut from a 144/m SK6812 or WS2812B strip (14 mm long, ≤ 12 mm
+  wide), stuck on the box's floor under the logo with the strip's own tape, data arrow
+  pointing away from the notch.  Wire the strip's input end to J3: pin 1 5 V, pin 2 data
+  (out of the last key LED), pin 3 GND.  The lead runs under the board from J3 (rear right
+  of the main block) to the front-left corner and in through the notch.  J3's 5 V is
+  switched with the rest of the LEDs, so the logo turns off with them.
+* **Firmware.**  The two LEDs are pixels 93 and 94 of the chain.  Raise the LED count from 92
+  to 94 (`N` twice on the serial console; it is saved).  The firmware places those two at the
+  logo, at the board's front-left, so waves, ripples and the cross action reach the logo
+  where it is.  The 500 mA current cap covers them too.
+* **Trying it first.**  `corner_test_tray.stl` and `corner_test_bezel.stl` are the case's
+  front-left corner around the box and the logo, about 31 x 38 mm: print them with the
+  insert to check the insert's fit, the strip's fit and how even the light is, before
+  printing the whole case.
 
 ## DB25 pigtail insert
 
@@ -185,7 +239,7 @@ the C128 WiFiKey's [`bench/README.md`](https://github.com/steveed/c128-wifikey/b
 | DB25 pin | J2 pin | signal |
 |---|---|---|
 | 1 | 1 | GND |
-| 2 | 3 | (no pin on the C128) |
+| 2 | 3 | (not used) |
 | 3 | 5 | RESTORE |
 | 4 | 7 | +5 V: leave the DB25 pin 4 wire out, and crimp the case's USB-C power port here instead (rev 3 on a 128DCR, [docs/rev3-power-bodge.md](../docs/rev3-power-bodge.md)) |
 | 5 | 9 | ROW3 |

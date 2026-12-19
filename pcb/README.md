@@ -9,8 +9,10 @@ Status (2026-11-23): **schematic passes ERC with zero violations; the board is p
 routed and tidied, with nothing unconnected, no schematic parity differences and no DRC
 errors or silkscreen warnings.  The JLCPCB order files come out of `tools/fab.py`, every
 SMD part has an in-stock LCSC number, and the placement rotations have been checked part by
-part in JLCPCB's preview.  The dual-spacebar plate is ready to order.**  Nothing has been
-ordered or built yet.
+part in JLCPCB's preview.  The dual-spacebar plate is ready to order.**
+**Built (2026-12-18):** five boards and the plate were ordered from these files on 2026-12-01,
+every key and lock was tested on a 128D on 2026-12-15, and one is now built up in full.
+
 **Power bodge needed on a 128DCR (2026-12-15):** the DCR's keyboard port has no 5 V on D-sub
 4, so the CH446Q gets no supply (the flat C128 has 5 V there; the plastic 128D is unchecked).  Leave DB25 pin 4 unconnected in the cable and feed J2 pin 7 from a
 USB-C power port on the case; the keyboard's own USB-C alone then runs only USB mode and
@@ -339,7 +341,7 @@ footprint in `ROT_ADD` in `fab.py` (the degrees the preview needed on top of KiC
 
 Status: checked in the preview on 2026-11-23, every part placed correctly with the CPL as
 written (J1, U1, U3, U6, U7, C5 and the diodes carry corrections in `ROT_ADD`); five
-assembled boards quoted at about 500 USD shipped.  J1's CPL position is the middle of its
+assembled boards quoted at about 500 USD shipped (with the plates, the order came to about 650).  J1's CPL position is the middle of its
 pads, not its footprint origin (which sits at the board edge), so the fab turns it in place.
 
 After an order, JLCPCB's engineers may still ask about polarity: on 2026-12-02 they asked about

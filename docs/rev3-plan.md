@@ -4,7 +4,8 @@ Status: schematic drafted 2026-09-17 in `pcb/`, revised 2026-09-18 (CH446Q in se
 mode, per-key diodes, top-mount LEDs, RESTORE sense diode, fab assembly, aluminum plate
 boards generated); board file created and placed 2026-11-21, routed and DRC clean
 2026-11-23, with the JLCPCB order files checked in the fab's preview and the dual-spacebar
-plate ready (see `pcb/README.md`); nothing ordered yet; bench proofs not started.  Decisions taken 2026-09-17/18.  Background and the reasoning
+plate ready (see `pcb/README.md`); five assembled boards ordered
+2026-12-01, keys and locks tested on a 128D 2026-12-15, and one built up in full by 2026-12-18.  Decisions taken 2026-09-17/18.  Background and the reasoning
 behind each change is in [pcb-issues-and-plans.md](pcb-issues-and-plans.md), and a part-by-part
 explanation of the schematic is in [rev3-circuit-walkthrough.md](rev3-circuit-walkthrough.md);
 this document is
@@ -476,9 +477,9 @@ All SMD goes on at the fab (see Assembly); the hand-build path is through-hole o
    key actions, lock indicators, the 40/80 strobe and a current cap, host-tested) and a
    console; it builds in the `idf` container
    (`make -C firmware build`) and flashes from the host.
-6. Order boards: two unlit hand builds, one assembled lit board.  **Ready** (2026-11-23):
-   five assembled boards quoted at about 500 USD shipped, plus about 50 USD for the plate;
-   not ordered yet.
+6. Order boards: two unlit hand builds, one assembled lit board.  **Done** (2026-12-01) as
+   five assembled boards and the plates, about 650 USD together (quoted at about 500 and 50);
+   see [build-cost.md](build-cost.md).
 7. Bring-up, then firmware milestones 3 to 8.
 8. VICE positional keymaps for x128 and x64, tested against the shifted-symbol keys.
 9. README: rev 3 configuration table, flashing instructions, command reference page modeled

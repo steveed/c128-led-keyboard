@@ -192,6 +192,27 @@ static void test_long_uptime(void)
     CHECK(memcmp(a, f, 3 * s.count) != 0, "rainbow wave frozen at 46 days uptime");
 }
 
+// rev 3: the two LEDs past the chain are the case's logo, at the board's left edge, so the
+// cross action lights them for a key at the left edge and not for one at the right (on a plain
+// line past the chain they would sit at the right)
+static void test_logo_leds(void)
+{
+#if BOARD_REV3
+    for (int side = 0; side < 2; side++) {
+        led_settings_t s = quiet();
+        s.action = 4;                          // cross: the key's row and column
+        s.count = LED_CHAIN_LEN + 2;
+        int k = 0;
+        while (LED_X[k] != (side ? 255 : 0)) k++;
+        engine_key(&s, k, true, 0);
+        run(&s, NO_LOCKS, 0, 20);
+        for (int i = LED_CHAIN_LEN; i < s.count; i++)
+            CHECK(side ? lit(i) == 0 : lit(i) > 0, "logo LED %d %s for LED %d at x %d", i,
+                  side ? "lit" : "dark", k, LED_X[k]);
+    }
+#endif
+}
+
 int main(void)
 {
     test_levels();
@@ -204,6 +225,7 @@ int main(void)
     test_master_dims_all();
     test_patterns_move();
     test_long_uptime();
+    test_logo_leds();
     printf("%s: %s (%d LEDs)\n", BOARD_NAME, failures ? "FAILED" : "ok", LED_CHAIN_LEN);
     return failures ? 1 : 0;
 }
