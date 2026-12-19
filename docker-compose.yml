@@ -9,6 +9,9 @@
 #   kicad  KiCad 10's kicad-cli, for the README renders (`make render`) and CI.  The local
 #          pcbnew scripts in pcb/tools still use the KiCad app's python on the host.
 #
+#   chrome  headless Chrome, to print the cable drawing and spec in docs/cable to PDF
+#           (`make -C docs/cable`).
+#
 #   idf   ESP-IDF (Espressif's official image) for building the rev 3 keyboard firmware.
 #         Build:      docker compose run --rm idf idf.py build
 #         Configure:  docker compose run --rm idf idf.py menuconfig
@@ -36,6 +39,12 @@ services:
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       HOME: /tmp
+    working_dir: /repo
+    volumes:
+      - .:/repo
+
+  chrome:
+    image: zenika/alpine-chrome:124
     working_dir: /repo
     volumes:
       - .:/repo
