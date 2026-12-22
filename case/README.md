@@ -164,6 +164,7 @@ on a textured plate, mostly because I don't have a smooth PETG plate.
 | 6 | rubber bumper feet, ≤ 12 mm | underside |
 | 1 | USB-C cable, plug overmold ≥ 15 mm | rear wall to J1 (wired use) |
 | 1 | USB-C screw panel mount on a JST-PH lead with 5.1 k CC pull-downs (Adafruit #6153) | rear wall power port, red to J2 pin 7, black to GND |
+| 1 | 2.4 GHz adhesive flex antenna with a **W.FL / MHF III (MHF3, IPEX3)** plug, not U.FL, e.g. [Pants for Birds 050240003](https://pantsforbirds.com/product/2-4ghz-flex-wifi-antenna/) (5 cm lead) | for WiFi: inside of the left side wall, low and level with the ESP32, plugged into U1 before the plate goes down |
 | 4 | M2.5 x 6 screw (self-tapping into the standoffs) | battery board, if the bay is turned on |
 | 1 | short USB-C cable or right-angle adapter | battery board's inside port to J1, if the bay is turned on |
 | 1 | foam strip or hook-and-loop tape | holds the cell in its tray, if the bay is turned on |

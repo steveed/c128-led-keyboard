@@ -26,7 +26,7 @@ A part-by-part explanation of the circuit is in
 | File | What |
 |---|---|
 | `C128-keyboard-rev3.kicad_pro` / `.kicad_sch` | project and root sheet (four sub-sheets) |
-| `mcu.kicad_sch` | ESP32-S3-MINI-1U-N8 (U.FL antenna), USB-C, 5 V OR-ing, AP7361C-33E LDO, buttons |
+| `mcu.kicad_sch` | ESP32-S3-MINI-1U-N8 (W.FL / MHF III antenna), USB-C, 5 V OR-ing, AP7361C-33E LDO, buttons |
 | `crosspoint.kicad_sch` | CH446Q in serial mode, 74AHCT1G125 LED-data buffer, lock-line and RESTORE FETs, RESTORE sense diode D3, host connector J2, external LED header J3 |
 | `matrix.kicad_sch` | 92 switches in a 6 x 20 scanned matrix that follows the board (`tools/layout.py` `physical_matrix`), one 1N4148W per scanned key, 74HC154 plus five GPIO for the columns |
 | `leds.kicad_sch` | 92 SK6812 MINI (top mount) in chain order (lock keys first) |
