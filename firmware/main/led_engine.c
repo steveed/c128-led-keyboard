@@ -31,6 +31,7 @@ static const uint8_t VIC[16][3] = {
     {53, 40, 121}, {184, 199, 111}, {111, 79, 37}, {67, 57, 0}, {154, 103, 89}, {68, 68, 68},
     {108, 108, 108}, {154, 210, 132}, {108, 94, 181}, {149, 149, 149},
 };
+static const uint8_t WHITE[3] = {255, 220, 180};   // the white pattern and the logo
 #define VIC_GREEN 5
 #define VIC_GRAY  12
 
@@ -66,19 +67,22 @@ static uint32_t rnd(void)
 }
 
 // The case's lit C= logo (case/README.md): two LEDs on J3, the first two past the chain.  They
-// sit at the logo, in front of the main block's left edge, about 22 mm in front of the spacebar's
-// row: on the map's scale (0-255 over 106 mm, back to front) that is past the board's last row.
+// are always white, at pattern brightness, whatever the keys do; dark when the pattern is off.
 #define LOGO_LEDS 2
-#define LOGO_X    0.0f
-#define LOGO_Y    309.0f
+static bool is_logo(int i)
+{
+#if BOARD_REV3
+    return i >= LED_CHAIN_LEN && i < LED_CHAIN_LEN + LOGO_LEDS;
+#else
+    (void)i;
+    return false;
+#endif
+}
 
 // LED position: the board's map for the chain, a straight line for anything past it
 static void pos(int i, int n, float *x, float *y)
 {
     if (i < LED_CHAIN_LEN) { *x = LED_X[i]; *y = LED_Y[i]; return; }
-#if BOARD_REV3
-    if (i < LED_CHAIN_LEN + LOGO_LEDS) { *x = LOGO_X; *y = LOGO_Y; return; }
-#endif
     *x = n > 1 ? i * 255.0f / (n - 1) : 128;
     *y = 128;
 }
@@ -202,7 +206,7 @@ static void pattern_color(const led_settings_t *s, int i, float x, float y, floa
 {
     switch (s->pattern) {
     case 0: c[0] = c[1] = c[2] = 0; break;
-    case 1: c[0] = 255; c[1] = 220; c[2] = 180; break;
+    case 1: memcpy(c, WHITE, 3); break;
     case 2: c[0] = VIC[14][0]; c[1] = VIC[14][1]; c[2] = VIC[14][2]; break;
     case 3: hsv(hue(x), 255, 255, c); break;
     case 4: hsv(hue(x + t / 16), 255, 255, c); break;
@@ -303,7 +307,9 @@ uint32_t engine_frame(const led_settings_t *s, led_locks_t locks, uint32_t now_m
         float x, y;
         pos(i, n, &x, &y);
         uint8_t c[3], a[3];
-        pattern_color(s, i, x, y, t, c);
+        bool logo = is_logo(i);
+        if (logo && s->pattern) memcpy(c, WHITE, 3);
+        else pattern_color(s, i, x, y, t, c);
         for (int k = 0; k < 3; k++) c[k] = (uint8_t)(c[k] * pb / 255);
 
         // key actions
@@ -325,14 +331,14 @@ uint32_t engine_frame(const led_settings_t *s, led_locks_t locks, uint32_t now_m
                 }
             }
         } else { a[0] = a[1] = a[2] = 255; ak = e->level; }
-        if (ak) for (int k = 0; k < 3; k++) c[k] = mix(c[k], (uint8_t)(a[k] * ab / 255), ak);
+        if (ak && !logo) for (int k = 0; k < 3; k++) c[k] = mix(c[k], (uint8_t)(a[k] * ab / 255), ak);
 
         // lock keys' own LEDs, lit while locked
         if ((i == LED_LOCK_SHIFT && locks.shift) || (i == LED_LOCK_CAPS && locks.caps) ||
             (i == LED_LOCK_4080 && locks.col80))
             for (int k = 0; k < 3; k++) c[k] = lb;
 
-        if (strobe_k) {
+        if (strobe_k && !logo) {
             const uint8_t *v = VIC[strobe_80 ? VIC_GRAY : VIC_GREEN];
             for (int k = 0; k < 3; k++) c[k] = mix(c[k], (uint8_t)(v[k] * ab / 255), strobe_k);
         }

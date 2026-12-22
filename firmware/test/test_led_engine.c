@@ -192,24 +192,34 @@ static void test_long_uptime(void)
     CHECK(memcmp(a, f, 3 * s.count) != 0, "rainbow wave frozen at 46 days uptime");
 }
 
-// rev 3: the two LEDs past the chain are the case's logo, at the board's left edge, so the
-// cross action lights them for a key at the left edge and not for one at the right (on a plain
-// line past the chain they would sit at the right)
+// rev 3: the two LEDs past the chain are the case's logo: the same steady white in every
+// pattern, untouched by key actions and the 40/80 strobe, and dark when the pattern is off
 static void test_logo_leds(void)
 {
 #if BOARD_REV3
-    for (int side = 0; side < 2; side++) {
-        led_settings_t s = quiet();
-        s.action = 4;                          // cross: the key's row and column
-        s.count = LED_CHAIN_LEN + 2;
-        int k = 0;
-        while (LED_X[k] != (side ? 255 : 0)) k++;
-        engine_key(&s, k, true, 0);
-        run(&s, NO_LOCKS, 0, 20);
-        for (int i = LED_CHAIN_LEN; i < s.count; i++)
-            CHECK(side ? lit(i) == 0 : lit(i) > 0, "logo LED %d %s for LED %d at x %d", i,
-                  side ? "lit" : "dark", k, LED_X[k]);
-    }
+    led_settings_t s = quiet();
+    s.count = LED_CHAIN_LEN + 2;
+    s.cap_ma = 3000;                       // the cap dims the logo with everything else
+    s.pattern = 1;
+    engine_reset(1);
+    engine_frame(&s, NO_LOCKS, 1000, f);
+    uint8_t white[6];
+    memcpy(white, f + 3 * LED_CHAIN_LEN, 6);
+    CHECK(white[0] && white[1] && white[2], "logo dark in the white pattern");
+    for (int p = 0; p < LED_PATTERNS; p++)
+        for (int a = 0; a < LED_ACTIONS; a++) {
+            s.pattern = p; s.action = a;
+            engine_reset(1);
+            engine_frame(&s, NO_LOCKS, 1000, f);
+            for (int k = 0; k < LED_CHAIN_LEN; k++) engine_key(&s, k, true, 1000);
+            led_locks_t col80 = {.col80 = true};
+            for (uint32_t t = 1020; t < 2000; t += 20) {
+                engine_frame(&s, col80, t, f);
+                for (int b = 0; b < 6; b++)
+                    CHECK(f[3 * LED_CHAIN_LEN + b] == (p ? white[b] : 0),
+                          "logo not steady: pattern %d action %d", p, a);
+            }
+        }
 #endif
 }
 

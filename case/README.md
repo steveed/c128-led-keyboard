@@ -209,9 +209,9 @@ LED header at the end of the board's LED chain.
   of the main block) to the front-left corner and in through the notch.  J3's 5 V is
   switched with the rest of the LEDs, so the logo turns off with them.
 * **Firmware.**  The two LEDs are pixels 93 and 94 of the chain.  Raise the LED count from 92
-  to 94 (`N` twice on the serial console; it is saved).  The firmware places those two at the
-  logo, at the board's front-left, so waves, ripples and the cross action reach the logo
-  where it is.  The 500 mA current cap covers them too.
+  to 94 (`N` twice on the serial console; it is saved).  The firmware keeps those two
+  steady white, at the pattern's brightness, whatever the keys do; they go dark when the
+  pattern is off.  The 500 mA current cap covers them too.
 * **Trying it first.**  `corner_test_tray.stl` and `corner_test_bezel.stl` are the case's
   front-left corner around the box and the logo, about 31 x 38 mm: print them with the
   insert to check the insert's fit, the strip's fit and how even the light is, before
