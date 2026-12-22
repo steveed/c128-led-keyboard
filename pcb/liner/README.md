@@ -36,7 +36,7 @@ so only the tape touches the PCB.
   front-right corner.  Each strip is clear of every pin, pad and back-side part by at least
   0.6 mm.
 - **Windows:** every back-side part taller than 1.9 mm gets a window, which leaves at least
-  0.4 mm under the sheet for everything else.  Those parts are U1 (the ESP32 and its U.FL
+  0.4 mm under the sheet for everything else.  Those parts are U1 (the ESP32 and its W.FL
   lead), J1 (USB-C), J2 (the cable header), C5, J3 and J4, SW93 and SW94 (reset and boot,
   so they stay reachable), U6, and D1 and D2.  Windows that reach the rear edge open into
   notches, which also give the USB-C plug, ribbon and antenna lead a way out.

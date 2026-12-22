@@ -160,9 +160,11 @@ on a textured plate, mostly because I don't have a smooth PETG plate.
 | 1 | three-wire lead, ~25 cm, and a 3-pin socket for J3 | J3 (5 V, data, GND) to the strip's input end |
 | 1 | DB25 panel-mount connector + 2 x 4-40 jack screws | rear wall |
 | *or* 1 | DB25 pigtail (molded plug, bare wires), `port_insert.stl`, 2 x M2 x 3 heat-set inserts, 2 x M2 x 5 screws, a zip tie, a 2 x 13 Dupont housing and 25 crimp pins | rear wall, to J2 |
+| *or* 1 | the custom keyboard cable (docs/cable), `port_insert_split.stl`, 2 x M2 x 3 heat-set inserts, 2 x M2 x 5 screws, a zip tie | rear wall, to J2 |
 | 6 | rubber bumper feet, ≤ 12 mm | underside |
 | 1 | USB-C cable, plug overmold ≥ 15 mm | rear wall to J1 (wired use) |
 | 1 | USB-C screw panel mount on a JST-PH lead with 5.1 k CC pull-downs (Adafruit #6153) | rear wall power port, red to J2 pin 7, black to GND |
+| 1 | 2.4 GHz adhesive flex antenna with a **W.FL / MHF III (MHF3, IPEX3)** plug, not U.FL, e.g. [Pants for Birds 050240003](https://pantsforbirds.com/product/2-4ghz-flex-wifi-antenna/) (5 cm lead) | for WiFi: inside of the left side wall, low and level with the ESP32, plugged into U1 before the plate goes down |
 | 4 | M2.5 x 6 screw (self-tapping into the standoffs) | battery board, if the bay is turned on |
 | 1 | short USB-C cable or right-angle adapter | battery board's inside port to J1, if the bay is turned on |
 | 1 | foam strip or hook-and-loop tape | holds the cell in its tray, if the bay is turned on |
@@ -228,6 +230,13 @@ printed for a panel connector:
   jack-screw holes from outside, flush with the wall's outside face.
 * **Two M2 x 5 screws** go through the flange into them.
 * Print the insert flange-down (as exported), so the visible face is the bed side.
+* **For a cable with both ends already on** (the custom cable in [docs/cable](../docs/cable),
+  whose 2 x 13 housing won't pass the 7.4 mm cable hole), print
+  [`stl/port_insert_split.stl`](stl/port_insert_split.stl) instead: the same insert cut in two
+  through the cable hole.  Feed the housing in through the empty DB25 cutout and plug it onto
+  J2, close the two halves round the cable from outside with one M2 screw each, then pull a zip
+  tie tight in the collar's groove.  Each cut face is 0.2 mm short, so the closed hole is the
+  cable's diameter and grips it.  Print both halves flange-down, as exported.
 * Set `pi_cable_d` to your cable's diameter (default 7.0 mm; up to about 8.3 mm fits, set by the collar clearing the board above it, and the model checks it)
   and `make` to regenerate it.
 

@@ -95,7 +95,7 @@ nothing on the board.
 
 The microcontroller, bought as a module rather than a bare chip.  The module includes the
 ESP32-S3 die, 8 MB of flash for the firmware and settings, the crystal, the RF matching
-network and a U.FL socket for an external antenna, all under a metal can, and it comes with
+network and a W.FL / MHF III socket (smaller than U.FL, and the two do not mate) for an external antenna, all under a metal can, and it comes with
 regulatory certification for the radio.  The U variant (no PCB-trace antenna) is used because
 the whole keyboard PCB sits under the metal plate, where an on-board antenna would barely
 radiate; it is also only 2.4 mm tall, which helps under a flat 128.  Designing that from parts is a project in itself; the module

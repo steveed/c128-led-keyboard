@@ -47,7 +47,7 @@
 // *_cuts() modules are always subtracted; anything with "floorf" in it works in the
 // tilted floor frame (see helpers).
 
-part = "assembly"; // ["assembly","tray","bezel","tray_left","tray_right","bezel_left","bezel_right","bezel_joint_test","tray_joint_test","logo_inserts","badge_plate","badge_test","logo_blue","logo_red","badge_test_blue","badge_test_red","badge_letters","badge_test_letters","logo_light","logo_light_blue","logo_light_red","corner_test_tray","corner_test_bezel","usb_plug","power_plug"]
+part = "assembly"; // ["assembly","tray","bezel","tray_left","tray_right","bezel_left","bezel_right","bezel_joint_test","tray_joint_test","logo_inserts","badge_plate","badge_test","logo_blue","logo_red","badge_test_blue","badge_test_red","badge_letters","badge_test_letters","logo_light","logo_light_blue","logo_light_red","corner_test_tray","corner_test_bezel","usb_plug","power_plug","port_insert","port_insert_split"]
 crop = [];         // optional [x0, y0, x1, y1] (plate coords) to show only a region of the assembly
 show = ["tray", "bezel", "plate"];  // what to include in the assembly view
 
@@ -135,6 +135,7 @@ pi_collar_t   = 2.0;    // collar wall around the cable
 pi_collar_l   = 10;     // how far the collar reaches into the case
 pi_tie_w      = 4.0;    // zip-tie groove width
 pi_tie_d      = 0.8;    // and depth
+pi_split      = true;   // the assembly shows the split insert (part="port_insert_split")
 
 foot_d        = 12.5;   // rubber bumper recesses in the underside
 foot_depth    = 1.0;
@@ -1010,9 +1011,26 @@ module port_insert() {
         for (sx = [-1, 1]) translate([sx * db25_hole_x, 0, -1]) cylinder(d = pi_screw_d, h = pi_flange_t + 2, $fn = 24);
     }
 }
+// port_insert_split: the same insert cut in two through the cable hole, for a cable that comes
+// with both ends already on (the 2x13 housing passes the DB25 cutout, but not the 7.4 mm hole).
+// Plug the housing onto J2 through the empty cutout, close the halves round the cable from
+// outside, one M2 screw each, then a zip tie in the collar's groove holds them together.
+// pis_kerf comes off each cut face, so the closed bore is pi_cable_clear smaller: it grips.
+pis_kerf      = pi_cable_clear / 2;
+pis_gap       = 6;      // between the two halves on the bed
+module port_insert_half(s) {                        // s = -1 left, 1 right (looking from outside)
+    translate([-s * pis_kerf, 0, 0]) intersection() {
+        port_insert();
+        translate([s > 0 ? pis_kerf : -100 - pis_kerf, -50, -1]) cube([100, 100, 100]);
+    }
+}
+module port_insert_split() {
+    for (s = [-1, 1]) translate([s * pis_gap / 2, 0, 0]) port_insert_half(s);
+}
 // in place on the case, for the assembly view: the print frame's z runs into the case (-y)
 module port_insert_placed() {
-    translate([port_x, out_y1 + pi_flange_t, port_z]) rotate([90, 0, 0]) port_insert();
+    translate([port_x, out_y1 + pi_flange_t, port_z]) rotate([90, 0, 0])
+        if (pi_split) for (s = [-1, 1]) port_insert_half(s); else port_insert();
 }
 // the collar must stay under the PCB and clear of the floor
 pi_collar_r = (pi_cable_d + 2 * pi_collar_t) / 2;
@@ -1153,6 +1171,7 @@ else if (part == "logo_red")    bezel_left_frame() logo_colour(2);
 else if (part == "bezel_right") bezel_right_frame() cropped() bezel_right();
 else if (part == "badge_letters") bezel_right_frame() badge_letters();
 else if (part == "port_insert") port_insert();
+else if (part == "port_insert_split") port_insert_split();
 else if (part == "usb_plug")    usb_plug();
 else if (part == "power_plug")  power_plug();
 else if (part == "logo_inserts") logo_inserts();

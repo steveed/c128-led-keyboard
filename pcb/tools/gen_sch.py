@@ -437,7 +437,7 @@ class Placed:
 
 # --- GPIO plan ---------------------------------------------------------------------------
 
-# ESP32-S3-MINI-1U-N8 (2.4 mm tall, U.FL antenna: the whole PCB sits under the plate, so an
+# ESP32-S3-MINI-1U-N8 (2.4 mm tall, W.FL antenna: the whole PCB sits under the plate, so an
 # on-board antenna would be under metal).  Strapping pins (IO0, IO3, IO45, IO46) are left
 # free.  The scanned matrix is 6 rows x 20 columns: 15 columns through the 74HC154, five
 # straight from GPIO.

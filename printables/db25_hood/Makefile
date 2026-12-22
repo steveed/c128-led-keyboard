@@ -1,7 +1,7 @@
 # The printed right-angle hood for the keyboard cable's D-sub plug (docs/cable), in the repo's
 # openscad container.  `make` here.
 
-PARTS    := front cover fit_test
+PARTS    := front cover fit_test bushing_test
 STLS     := $(addprefix stl/,$(addsuffix .stl,$(PARTS)))
 OPENSCAD ?= docker compose -f ../../docker-compose.yml run --rm -T -w /repo/printables/db25_hood openscad openscad
 

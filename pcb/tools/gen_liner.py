@@ -54,7 +54,7 @@ GRID = 0.1              # raster for the tape search, mm
 # Tallest point of each back-side footprint above the PCB, mm (datasheet maxima, rounded up).
 HEIGHT = {
     "USB_C_Receptacle_ShouHan_TYPE-C-16P-3MD-040": 3.3,
-    "ESP32-S2-MINI-1U": 4.5,              # S3-MINI-1U footprint; 2.4 mm plus the mated U.FL
+    "ESP32-S2-MINI-1U": 4.5,              # S3-MINI-1U footprint; 2.4 mm plus the mated W.FL
     "IDC-Header_2x13_P2.54mm_Vertical": 9.0,
     "CP_Elec_6.3x7.7": 7.7,
     "PinHeader_1x03_P2.54mm_Vertical": 8.5,
