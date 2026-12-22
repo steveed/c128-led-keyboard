@@ -14,3 +14,4 @@ pcb/datasheets/*.pdf
 
 # Generated outputs (renders)
 build/
+*.3mf
