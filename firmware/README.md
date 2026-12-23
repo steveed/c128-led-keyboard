@@ -91,7 +91,7 @@ Single characters over the USB console:
 | `]` `[` | key-action brightness up / down (1-16) |
 | `}` `{` | lock LED brightness up / down (1-16) |
 | `M` `m` | LED current cap +/- 50 mA |
-| `N` `n` | LED count +/- 1 (the bench strip, a shorter test chain, or 94 for the case's lit logo on J3) |
+| `N` `n` | LED count +/- 1 (the bench strip, or a shorter test chain; rev 3 defaults to 94, the 92 keys and the case's lit logo on J3) |
 | `z` | LED settings back to defaults |
 | `l` | show the LED settings and the estimated current |
 

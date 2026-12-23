@@ -124,7 +124,11 @@ void led_defaults(led_settings_t *s)
     s->action = 1;             // flash white
     s->action_bri = 12;
     s->cap_ma = 500;
+#if BOARD_REV3
+    s->count = LED_CHAIN_LEN + LOGO_LEDS;   // harmless with no logo fitted
+#else
     s->count = LED_CHAIN_LEN;
+#endif
     s->lock_bri = 8;           // an indicator, not a light: well under the key flashes
     s->master_bri = LED_LEVELS;
 }

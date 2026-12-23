@@ -198,7 +198,7 @@ static void test_logo_leds(void)
 {
 #if BOARD_REV3
     led_settings_t s = quiet();
-    s.count = LED_CHAIN_LEN + 2;
+    CHECK(s.count == LED_CHAIN_LEN + 2, "default count %d leaves out the logo", s.count);
     s.cap_ma = 3000;                       // the cap dims the logo with everything else
     s.pattern = 1;
     engine_reset(1);
