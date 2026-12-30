@@ -46,7 +46,7 @@ keycaps: see [docs/build-cost.md](docs/build-cost.md).  The plan and its reasoni
 | [`printables/shim_sheet/`](printables/shim_sheet/README.md) | the 1 mm shim sheet under the Outemu mid-height switches, which also gives the per-key LEDs room; a test piece to print first |
 | [`printables/db25_hood/`](printables/db25_hood/README.md) | a right-angle hood for the keyboard cable's D-sub plug |
 | [`keycaps/`](keycaps/README.md) | legend map, front-legend artwork and vendor notes for an MX keycap set, and the 9u spacebar drawing |
-| [`docs/`](docs/) | the rev 3 plan, a part-by-part circuit walkthrough, [what one keyboard costs](docs/build-cost.md), the [keyboard cable's drawing and spec](docs/cable/), and the rev 2.3 issues that motivated it |
+| [`docs/`](docs/) | the rev 3 plan, a part-by-part circuit walkthrough, [what one keyboard costs](docs/build-cost.md), the [keyboard cable's drawing and spec](docs/cable/), [how to make a flat C128's internal cable](docs/cable/flat-cable.md), and the rev 2.3 issues that motivated it |
 
 The case for the 128D / DCR external keyboard is its own project,
 [c128d-keyboard-case](https://github.com/steveed/c128d-keyboard-case).
