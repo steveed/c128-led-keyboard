@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 405" font-family="Helvetica, Arial, sans-serif">
+<rect width="820" height="405" fill="#fff"/>
+<text x="30" y="30" font-size="16" text-anchor="start" fill="#111" font-weight="bold">1. Before: conductor in the inner wings, insulation in the outer wings</text>
+<rect x="60" y="90" width="190" height="44" rx="3" fill="#d9d9d9" stroke="#444"/>
+<path d="M150 90 l34 -14 v14 z" fill="#bbb" stroke="#444"/>
+<rect x="250" y="124" width="300" height="10" fill="#d9d9d9" stroke="#444"/>
+<rect x="452" y="98" width="330" height="26" fill="#90caf9" stroke="#1565c0"/>
+<rect x="300" y="106" width="152" height="12" fill="#e0a060" stroke="#8a5a20"/>
+<rect x="325" y="66" width="90" height="68" rx="1" fill="#d9d9d9" fill-opacity="0.45" stroke="#444"/>
+<rect x="470" y="66" width="70" height="68" rx="1" fill="#d9d9d9" fill-opacity="0.45" stroke="#444"/>
+<text x="155" y="160" font-size="13" text-anchor="middle" fill="#111" >socket end</text>
+<text x="167" y="66" font-size="13" text-anchor="middle" fill="#111" >locking tang</text>
+<text x="370" y="160" font-size="13" text-anchor="middle" fill="#111" >inner wings</text>
+<text x="505" y="160" font-size="13" text-anchor="middle" fill="#111" >outer wings</text>
+<text x="690" y="160" font-size="13" text-anchor="middle" fill="#111" >ribbon wire</text>
+<text x="30" y="215" font-size="16" text-anchor="start" fill="#111" font-weight="bold">2. After: both pairs folded in, socket and tang untouched</text>
+<rect x="60" y="265" width="190" height="44" rx="3" fill="#d9d9d9" stroke="#444"/>
+<path d="M150 265 l34 -14 v14 z" fill="#bbb" stroke="#444"/>
+<rect x="250" y="299" width="300" height="10" fill="#d9d9d9" stroke="#444"/>
+<rect x="452" y="273" width="330" height="26" fill="#90caf9" stroke="#1565c0"/>
+<rect x="300" y="281" width="152" height="12" fill="#e0a060" stroke="#8a5a20"/>
+<rect x="325" y="271" width="90" height="38" rx="8" fill="#d9d9d9" fill-opacity="1" stroke="#444"/>
+<rect x="470" y="271" width="70" height="38" rx="8" fill="#d9d9d9" fill-opacity="1" stroke="#444"/>
+<text x="286" y="340" font-size="12" text-anchor="middle" fill="#111" >strands just</text>
+<text x="286" y="355" font-size="12" text-anchor="middle" fill="#111" >showing</text>
+<text x="370" y="340" font-size="12" text-anchor="middle" fill="#111" >grips copper only</text>
+<text x="505" y="340" font-size="12" text-anchor="middle" fill="#111" >grips insulation</text>
+<text x="420" y="390" font-size="12" text-anchor="middle" fill="#777" >Not to scale</text>
+</svg>

@@ -46,7 +46,7 @@ Wiring and cable proofs:
 | 1 | USB-C breakout board (for the VBUS OR-ing and CC test) |
 
 Already on hand: one populated rev 2.3 board, four bare rev 2.3 boards, the FFC-to-DB25
-crossover adapter, the printed 1 x 25 keyboard plug and wires for a flat 128.
+crossover adapter, the printed 13 + 12 pin keyboard plug and wires for a flat 128.
 
 ## How the rig fits together
 
@@ -62,7 +62,7 @@ crossover adapter, the printed 1 x 25 keyboard plug and wires for a flat 128.
    │  2N7000 x2 ──► C128 40/80, CAPS LOCK          rev 2.3 RESTORE ──straight──► C128   │
    └────────────────────────────────────────────────────────────────────────────────────┘
                                                                            │
-                          printed 1 x 25 plug (flat) or DB25 cable (128D) ◄┘
+                         printed 13 + 12 plug (flat) or DB25 cable (128D) ◄┘
 ```
 
 Power: the C128's keyboard +5 V (connector pin 4) feeds the CH446Q, the 74AHCT125 and the
