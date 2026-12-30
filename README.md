@@ -43,6 +43,7 @@ keycaps: see [docs/build-cost.md](docs/build-cost.md).  The plan and its reasoni
 | [`firmware/`](firmware/README.md) | ESP-IDF project for the ESP32-S3, built in Docker, with a Wokwi simulation |
 | [`case/`](case/README.md) | a printable four-piece case for using the board as a C128D / DCR keyboard: USB-C openings, a USB-C power port beside the DB25 for a 128DCR, BOOT/RESET finger holes, STLs ready to slice |
 | [`printables/`](printables/spacebar_offset_adapter/README.md) | the spacebar offset adapter: the C128's own spacebar on the board's 9u stabilizers |
+| [`printables/spacebar_gap_cover/`](printables/spacebar_gap_cover/README.md) | clip-in covers for the bare plate beside a 6.25u spacebar |
 | [`printables/shim_sheet/`](printables/shim_sheet/README.md) | the 1 mm shim sheet under the Outemu mid-height switches, which also gives the per-key LEDs room; a test piece to print first |
 | [`printables/db25_hood/`](printables/db25_hood/README.md) | a right-angle hood for the keyboard cable's D-sub plug |
 | [`keycaps/`](keycaps/README.md) | legend map, front-legend artwork and vendor notes for an MX keycap set, and the 9u spacebar drawing |
