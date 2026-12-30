@@ -7,6 +7,7 @@
 //   S  toggle SHIFT LOCK   C  toggle CAPS LOCK   8  toggle 40/80   R  press RESTORE 100 ms
 //   r  RUN/STOP + RESTORE  B  restart into download mode (for flashing over USB-C)
 //   U  keys to the PC over USB on / off (saved; the console stays up)
+//   i  Wi-Fi state and firmware version   w  Wi-Fi setup mode on / off   W  Wi-Fi on / off (saved; restarts)
 // LEDs (until the SHIFT LOCK command layer exists):
 //   * / /  master brightness (everything together)
 //   p / o  next / previous pattern    + / -  pattern brightness    > / <  speed
@@ -27,6 +28,7 @@
 #include "driver/uart_vfs.h"
 #endif
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "pins.h"
 #include "keymap.h"
@@ -35,6 +37,12 @@
 #include "locks.h"
 #include "leds.h"
 #include "ledmode.h"
+#if WIFI
+#include "auth.h"
+#include "ota.h"
+#include "setup.h"
+#include "wifi.h"
+#endif
 
 static const char *TAG = "c128kb";
 
@@ -76,11 +84,15 @@ static void press_for(int r, int c, int ms)
 
 // scan-pass timing, for checking the 1 ms budget on real hardware and in the simulator
 static volatile uint32_t scan_last_us, scan_max_us;
+// the longest gap between passes starting: 1 ms unless something keeps the CPU from the scan
+static volatile uint32_t scan_gap_us;
 
 static void dump(void)
 {
     const matrix_state_t *s = matrix_debounced();
-    printf("scan pass %lu us (max %lu us)\n", (unsigned long)scan_last_us, (unsigned long)scan_max_us);
+    printf("scan pass %lu us (max %lu us), longest gap between passes %lu us\n", (unsigned long)scan_last_us,
+           (unsigned long)scan_max_us, (unsigned long)scan_gap_us);
+    scan_max_us = scan_gap_us = 0;       // since the last dump
     printf("shift=%d caps=%d 80col=%d restore=%d  down:", locks_get(LOCK_SHIFT), locks_get(LOCK_CAPS),
            locks_get(LOCK_4080), restore_pressed());
     for (int r = 0; r < MATRIX_ROWS; r++)
@@ -90,13 +102,24 @@ static void dump(void)
     leds_dump();
 }
 
+#if WIFI
+static void wifi_info(void)
+{
+    char s[64];
+    wifi_describe(s, sizeof s);
+    printf("wifi: %s%s; http://%s.local/; firmware %s; %lu bytes free (least %lu)\n", s,
+           setup_active() ? " (setup mode)" : "", WIFI_HOSTNAME, ota_version(),
+           (unsigned long)esp_get_free_heap_size(), (unsigned long)esp_get_minimum_free_heap_size());
+}
+#endif
+
 static void console_task(void *arg)
 {
     for (;;) {
         int ch = getchar();
         if (ch < 0) { clearerr(stdin); vTaskDelay(pdMS_TO_TICKS(10)); continue; }
         switch (ch) {
-        case '?': printf("? d x S C 8 R r B U | leds: * / p o + - > < a ] [ } { M m N n z l\n"); break;
+        case '?': printf("? d x S C 8 R r B U i w W | leds: * / p o + - > < a ] [ } { M m N n z l\n"); break;
         case 'd': dump(); break;
         case 'x': ch446q_reset(); locks_reapply(); printf("crosspoint cleared\n"); break;
         case 'S': locks_toggle(LOCK_SHIFT); break;
@@ -111,6 +134,23 @@ static void console_task(void *arg)
 #if USB_KEYBOARD
         case 'B': usbkbd_download_mode(); break;
         case 'U': usbkbd_toggle(); break;
+#endif
+#if WIFI
+        case 'i': wifi_info(); break;
+        case 'w':
+            if (wifi_running()) {
+                bool on = !setup_active();
+                setup_toggle();
+                if (on) printf("setup mode on: join the Wi-Fi network %s\n", wifi_ap_name());
+                else printf("setup mode off\n");
+            }
+            else printf("Wi-Fi is off (W turns it on)\n");
+            break;
+        case 'W':
+            wifi_enable(!wifi_enabled());
+            printf("Wi-Fi %s, restarting\n", wifi_enabled() ? "on" : "off");
+            ota_restart_later(300);
+            break;
 #endif
         default: leds_console(ch); break;
         }
@@ -128,6 +168,7 @@ static void scan_task(void *arg)
     matrix_state_t prev;
     memset(&prev, 0, sizeof prev);
     bool restore_was = false;
+    int64_t t_was = 0;
     TickType_t last = xTaskGetTickCount();
     for (;;) {
         bool restore_now = restore_pressed();          // not in the matrix: own sense line
@@ -138,6 +179,8 @@ static void scan_task(void *arg)
         }
         ledmode_tick();
         int64_t t0 = esp_timer_get_time();
+        if (t_was && t0 - t_was > scan_gap_us) scan_gap_us = (uint32_t)(t0 - t_was);
+        t_was = t0;
         bool changed = matrix_tick();
         scan_last_us = (uint32_t)(esp_timer_get_time() - t0);
         if (scan_last_us > scan_max_us) scan_max_us = scan_last_us;
@@ -188,7 +231,14 @@ void app_main(void)
     matrix_init();
     leds_init();            // after locks_init, which opens NVS
 
-    xTaskCreate(scan_task, "scan", 4096, NULL, 10, NULL);
+    // the scan has core 1; Wi-Fi and the web server stay on core 0
+    xTaskCreatePinnedToCore(scan_task, "scan", 4096, NULL, 10, NULL, 1);
     xTaskCreate(console_task, "console", 4096, NULL, 5, NULL);
     (void)press_for;
+#if WIFI
+    auth_init();
+    wifi_start();           // last: the keyboard already works, whatever Wi-Fi does
+    ota_boot_check();
+    setup_init();
+#endif
 }

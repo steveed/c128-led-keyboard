@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C128 keyboard</title>
+<style>
+/* one column of panels, like the C128 WiFiKey's page; the API is listed in main/web.h */
+:root {
+  --bg: #eef0f4; --panel: #ffffff; --fg: #1b1f2a; --muted: #5d6475; --line: #d6dae3;
+  --accent: #3d5bd9; --accent-fg: #ffffff; --on: #2f8f5b; --err: #c0392b;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --body: -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14161c; --panel: #1d2029; --fg: #e3e6ee; --muted: #9aa1b2; --line: #2e3240;
+          --accent: #7f97ff; --accent-fg: #10131c; --on: #5cc28a; --err: #ff7a6b; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--body); }
+main { max-width: 680px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 13px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+#app { display: grid; gap: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; font: 12px var(--mono); color: var(--muted); }
+.chips span { border: 1px solid var(--line); border-radius: 99px; padding: 1px 9px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.set { display: grid; grid-template-columns: 9em 1fr 3.5em; gap: 10px; align-items: center; margin-top: 12px; }
+.set output { font: 13px var(--mono); text-align: right; }
+input[type=range] { width: 100%; margin: 0; height: 28px; accent-color: var(--accent); }
+button { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 7px; border: 1px solid var(--line);
+         background: var(--panel); color: var(--fg); cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary, .pick button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button.lock[aria-pressed="true"] { background: var(--on); border-color: var(--on); color: var(--accent-fg); }
+.pick button::first-letter { text-transform: uppercase; }
+input[type=password] { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 7px;
+         padding: 8px; min-width: 0; flex: 1 1 12em; }
+.small { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.msg { font-size: 14px; margin: 8px 0 0; } .msg.err { color: var(--err); } .msg.ok { color: var(--on); }
+summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+details { margin-top: 14px; }
+@media (max-width: 460px) { .set { grid-template-columns: 1fr 3.5em; } .set input { grid-column: 1 / -1; grid-row: 2; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>C128 keyboard</h1><div class="chips" id="chips"><span>connecting…</span></div></header>
+
+  <section id="signin" hidden>
+    <h2>Sign in</h2>
+    <form class="row" id="signform">
+      <input type="password" id="pw" autocomplete="current-password" aria-label="The keyboard's password" placeholder="the keyboard's password">
+      <button class="primary">Sign in</button>
+    </form>
+    <p class="msg err" id="signmsg" aria-live="polite"></p>
+    <p class="small">Forgotten it? Press CTRL + C= + W on the keyboard, and set a new one from your phone.</p>
+  </section>
+
+  <div id="app" hidden>
+    <section>
+      <h2>Lights</h2>
+      <div class="set" style="margin-top:0"><label for="master">Brightness</label><input type="range" id="master" min="1" max="16"><output></output></div>
+    </section>
+
+    <section>
+      <h2>Pattern</h2>
+      <div class="row pick" id="pattern"></div>
+      <div class="set"><label for="patternBri">Brightness</label><input type="range" id="patternBri" min="1" max="16"><output></output></div>
+      <div class="set"><label for="speed">Speed</label><input type="range" id="speed" min="1" max="10"><output></output></div>
+    </section>
+
+    <section>
+      <h2>When a key is pressed</h2>
+      <div class="row pick" id="action"></div>
+      <div class="set"><label for="actionBri">Brightness</label><input type="range" id="actionBri" min="1" max="16"><output></output></div>
+    </section>
+
+    <section>
+      <h2>Lock keys</h2>
+      <div class="row">
+        <button class="lock" data-lock="shift">SHIFT LOCK</button>
+        <button class="lock" data-lock="caps">CAPS LOCK</button>
+        <button class="lock" data-lock="4080">40/80</button>
+      </div>
+      <div class="set"><label for="lockBri">Light</label><input type="range" id="lockBri" min="1" max="16"><output></output></div>
+      <p class="small">40/80 takes effect when the C128 is reset.</p>
+    </section>
+
+    <section>
+      <h2>Power</h2>
+      <div class="set" style="margin-top:0"><label for="cap">Most the LEDs use</label><input type="range" id="cap" min="50" max="800" step="50"><output></output></div>
+      <p class="small">Using about <b id="ma">–</b> mA now. Brighter settings are dimmed to stay under the limit.</p>
+      <div class="row" style="margin-top:12px"><button id="defaults">Put the lights back to their defaults</button></div>
+    </section>
+
+    <section>
+      <h2>Keyboard</h2>
+      <div class="row"><button id="check">Check for an update</button><button id="install" class="primary" hidden>Install it</button></div>
+      <p class="msg" id="upmsg" aria-live="polite"></p>
+      <details><summary>Install a firmware file</summary>
+        <div class="row" style="margin-top:8px"><input type="file" id="file" accept=".bin" aria-label="Firmware file"><button id="upload">Install the file</button></div>
+      </details>
+      <details><summary>Change the password</summary>
+        <form class="row" id="pwform" style="margin-top:8px">
+          <input type="password" id="old" autocomplete="current-password" aria-label="Current password" placeholder="current">
+          <input type="password" id="new" autocomplete="new-password" aria-label="New password" placeholder="new, 8 or more">
+          <button>Change</button>
+        </form>
+        <p class="msg" id="pwmsg" aria-live="polite"></p>
+      </details>
+      <div class="row" style="margin-top:14px"><button id="signout">Sign out</button></div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const SLIDERS = ['master', 'patternBri', 'speed', 'actionBri', 'lockBri', 'cap'];
+const PICKS = ['pattern', 'action'];
+let token = localStorage.getItem('token') || '';
+let touched = 0;                       // when a control last moved: the poll leaves it alone a while
+
+async function api(path, body) {
+  const r = await fetch(path, {method: body === undefined ? 'GET' : 'POST', headers: {Authorization: 'Bearer ' + token}, body});
+  if (r.status === 401) { signedOut(); throw new Error('signed out'); }
+  return r;
+}
+function signedOut() {
+  token = ''; localStorage.removeItem('token');
+  $('app').hidden = true; $('signin').hidden = false;
+  chips(['signed out']);
+}
+function chips(a) { $('chips').replaceChildren(...a.map(t => Object.assign(document.createElement('span'), {textContent: t}))); }
+function say(id, t, ok) { $(id).textContent = t; $(id).className = 'msg ' + (ok ? 'ok' : 'err'); }
+
+// ---- the lights: changes go out one request at a time, the latest values winning ----
+let pending = null, sending = false;
+async function send(change) {
+  touched = Date.now();
+  pending = {...pending, ...change};
+  if (sending) return;
+  sending = true;
+  try {
+    while (pending) {
+      const p = pending; pending = null;
+      const r = await api('/api/leds', JSON.stringify(p));
+      if (r.ok && !pending) show(await r.json());
+    }
+  } catch (e) { pending = null; if (token) chips(['the keyboard isn\'t answering']); }
+  sending = false;
+}
+function label(id) { const e = $(id); e.nextElementSibling.textContent = id === 'cap' ? e.value + ' mA' : e.value; }
+function show(l) {
+  for (const id of SLIDERS) { if (document.activeElement !== $(id) || Date.now() - touched > 1500) $(id).value = l[id]; label(id); }
+  for (const id of PICKS) [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', i === l[id]));
+  $('ma').textContent = l.ma;
+}
+for (const id of SLIDERS) $(id).oninput = () => { label(id); send({[id]: +$(id).value}); };
+$('defaults').onclick = () => send({defaults: true});
+
+function picks(id, names) {
+  if ($(id).children.length) return;
+  names.forEach((n, i) => {
+    const b = document.createElement('button');
+    b.textContent = n;
+    b.onclick = () => { [...$(id).children].forEach(x => x.setAttribute('aria-pressed', x === b)); send({[id]: i}); };
+    $(id).append(b);
+  });
+}
+
+// ---- everything else ----
+async function refresh() {
+  if (!token) return signedOut();
+  try {
+    const s = await (await api('/api/state')).json();
+    picks('pattern', s.patterns); picks('action', s.actions);
+    if (!sending && Date.now() - touched > 800) show(s.leds);
+    document.querySelectorAll('.lock').forEach(b => b.setAttribute('aria-pressed', s.locks[b.dataset.lock]));
+    chips([s.wifi, s.version]);
+    $('signin').hidden = true; $('app').hidden = false;
+  } catch (e) { if (token) chips(['the keyboard isn\'t answering']); }
+}
+document.querySelectorAll('.lock').forEach(b => b.onclick = async () => {
+  try { await api('/api/lock', JSON.stringify({lock: b.dataset.lock, on: b.getAttribute('aria-pressed') !== 'true'})); } catch (e) {}
+  refresh();
+});
+$('signform').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await fetch('/api/login', {method: 'POST', body: $('pw').value});
+    const t = (await r.text()).trim();
+    if (!t.startsWith('ok ')) return $('signmsg').textContent = t.replace(/^err /, '');
+    token = t.slice(3); localStorage.setItem('token', token);
+    $('pw').value = ''; $('signmsg').textContent = '';
+    refresh();
+  } catch (e) { $('signmsg').textContent = 'The keyboard didn\'t answer. Try again.'; }
+};
+$('signout').onclick = signedOut;
+$('pwform').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await api('/api/password', JSON.stringify({old: $('old').value, new: $('new').value}));
+    const t = (await r.text()).trim();
+    if (!t.startsWith('ok ')) return say('pwmsg', t.replace(/^err /, ''));
+    token = t.slice(3); localStorage.setItem('token', token);
+    $('old').value = $('new').value = '';
+    say('pwmsg', 'Changed. Other browsers are signed out.', true);
+  } catch (e) { say('pwmsg', 'The keyboard didn\'t answer.'); }
+};
+
+let updating = false;
+async function update(what, body, working) {
+  if (updating) return;
+  updating = true;
+  $('install').hidden = true;
+  say('upmsg', working, true);
+  try {
+    const t = (await (await api(what, body)).text()).trim();
+    say('upmsg', t.replace(/^(ok|err) /, ''), t.startsWith('ok'));
+    const m = t.match(/^ok running=(\S+) latest=(\S+)( up to date)?/);
+    if (m) { say('upmsg', m[3] ? `${m[1]} is the latest.` : `${m[2]} is out; this is ${m[1]}.`, true); $('install').hidden = !!m[3]; }
+  } catch (e) { say('upmsg', 'The keyboard didn\'t answer. If it was installing, give it a minute and reload.'); }
+  updating = false;
+}
+$('check').onclick = () => update('/api/update', 'check', 'Looking…');
+$('install').onclick = () => update('/api/update', 'install', 'Installing. The keyboard restarts when it is done…');
+$('upload').onclick = () => $('file').files[0] ? update('/api/ota', $('file').files[0], 'Sending the file…') : say('upmsg', 'Choose a .bin file first.');
+
+refresh();
+setInterval(() => { if (!updating && token && !document.hidden) refresh(); }, 3000);
+</script>
+</body>
+</html>

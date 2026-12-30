@@ -3,6 +3,7 @@
 //   cursor up / down          master brightness        cursor left / right   pattern
 //   + / - (either)            animation speed          F1                    next key action
 //   F5 / F7                   key-action brightness    RETURN, ENTER, RUN/STOP, or 8 s idle: leave
+// CTRL + C= + W turns Wi-Fi setup mode on and off (setup.h).
 // The number row shows the setting last changed as a 16-step bar.
 #pragma once
 #include <stdbool.h>

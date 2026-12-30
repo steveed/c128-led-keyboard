@@ -9,6 +9,8 @@
 #   make test         host tests: the LED engine (both boards), with the container's gcc
 #   make menuconfig   ESP-IDF configuration UI
 #   make flash        write bootloader + partitions + app over the USB port (BUILD=build-rev3 for rev 3)
+#   make ota          send the rev 3 app over Wi-Fi; asks for the keyboard's password
+#                     (KEYBOARD=address if c128-keyboard.local is not found)
 #   make monitor      serial console at 115200 (quit: ctrl-a then k)
 #   make clean
 
@@ -63,6 +65,18 @@ flash: $(ESPTOOL)
 	@test -f $(BUILD)/flash_args || (echo "no $(BUILD)/flash_args: build first" && exit 1)
 	cd $(BUILD) && $(abspath $(ESPTOOL)) --chip esp32s3 --port $(FLASH_PORT) --baud 921600 write-flash @flash_args
 
+# Signs in as the web page does.  The password is read without echo and goes to curl on stdin,
+# so it is never in a command line or the shell's history.
+KEYBOARD ?= c128-keyboard.local
+ota: build-rev3
+	@bash -c 'set -e -o pipefail; \
+	  read -rsp "The keyboard'"'"'s password: " pw; echo; \
+	  reply=$$(printf %s "$$pw" | curl -sS --max-time 20 --data-binary @- http://$(KEYBOARD)/api/login); \
+	  case "$$reply" in "ok "*) ;; *) echo "$$reply"; exit 1;; esac; \
+	  printf "header = \"Authorization: Bearer %s\"\n" "$${reply#ok }" | \
+	    curl -sS --fail-with-body --max-time 180 -K - -H "Content-Type: application/octet-stream" \
+	    --data-binary @build-rev3/c128-keyboard-rev3.bin http://$(KEYBOARD)/api/ota'
+
 monitor:
 	@test -n "$(PORT)" || (echo "no /dev/cu.usbmodem* or usbserial* found" && exit 1)
 	screen $(PORT) 115200
@@ -70,4 +84,4 @@ monitor:
 keymap:
 	python3 tools/gen_keymap.py
 
-.PHONY: test build build-rev3 build-wokwi sim sim-test menuconfig clean flash monitor keymap
+.PHONY: test build build-rev3 build-wokwi sim sim-test menuconfig clean flash ota monitor keymap

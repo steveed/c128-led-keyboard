@@ -3,3 +3,4 @@ dependencies:
   # USB keyboard mode: a composite device, HID keyboard + CDC console (main/usbkbd.c).
   # 1.x API (tinyusb_driver_install, tusb_cdc_acm_init, esp_tusb_init_console).
   espressif/esp_tinyusb: "~1.7.0"
+  espressif/mdns: "^1.4.0"       # c128-keyboard.local

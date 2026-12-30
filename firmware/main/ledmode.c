@@ -11,6 +11,9 @@
 #if USB_KEYBOARD
 #include "usbkbd.h"
 #endif
+#if WIFI
+#include "setup.h"
+#endif
 
 #define IDLE_MS 8000
 
@@ -87,6 +90,13 @@ bool ledmode_key(int r, int c, bool down)
             enter();
             return true;
         }
+#if WIFI
+        if (down && is(r, c, "W") && held("Ctrl") && held("C=")) {
+            taken[r][c] = true;
+            setup_toggle();
+            return true;
+        }
+#endif
         return false;
     }
     if (!down) return false;             // a key held from before LED mode: let its release through

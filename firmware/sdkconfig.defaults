@@ -28,3 +28,11 @@ CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 # 1 kHz scheduler tick: the scan task sleeps 1 ms per pass, which is 0 ticks at the
 # 100 Hz default and trips an assert inside vTaskDelayUntil (found in the simulator).
 CONFIG_FREERTOS_HZ=1000
+
+# Updates over Wi-Fi (main/ota.c): a new app that doesn't get back on the network is rolled back
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# browsers send more than 512 bytes of headers: 431 otherwise
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048
+# the web server's clients and its own, the setup DNS, mDNS and an update's download: at lwIP's
+# 10 a phone's captive check used them all and the setup page never came up
+CONFIG_LWIP_MAX_SOCKETS=16

@@ -1,5 +1,9 @@
-# Name,   Type, SubType, Offset,  Size,  Flags
-nvs,      data, nvs,     0x9000,  24K,
-phy_init, data, phy,     0xf000,  4K,
-factory,  app,  factory, 0x10000, 3M,
-storage,  data, spiffs,  ,        1M,
+# Two app slots for updates over Wi-Fi (main/ota.c), and otadata to say which one boots.  nvs is
+# where it always was, so the settings survive the change from the single-app table.
+# 1.9 MB at the end is free.
+# Name,   Type, SubType, Offset,   Size
+nvs,      data, nvs,     0x9000,   24K,
+otadata,  data, ota,     0xf000,   8K,
+phy_init, data, phy,     0x11000,  4K,
+ota_0,    app,  ota_0,   0x20000,  3M,
+ota_1,    app,  ota_1,   0x320000, 3M,

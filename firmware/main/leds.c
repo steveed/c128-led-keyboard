@@ -46,7 +46,8 @@ static volatile int menu = MENU_OFF;
 static const char *const BAR_KEYS[BAR_LEN] = {"LeftArrow", "1", "2", "3", "4", "5", "6", "7", "8",
                                               "9", "0", "+", "-", "£", "Clr/Home", "Inst/Del"};
 static const char *const MENU_KEYS[] = {"Crsr-Up", "Crsr-Down", "Crsr-Left", "Crsr-Right"};
-static uint8_t bar_led[BAR_LEN], menu_led[4];
+static uint8_t bar_led[BAR_LEN], menu_led[4], setup_led;
+static volatile bool setup_blink;
 
 static uint8_t led_named(const char *name)
 {
@@ -134,6 +135,7 @@ static void led_task(void *arg)
             engine_key(&cfg, ev & 0x7FFF, ev >> 15, t);
         led_locks_t lk = {locks_get(LOCK_SHIFT), locks_get(LOCK_CAPS), locks_get(LOCK_4080)};
         last_ma = engine_frame(&cfg, lk, t, frame);
+        if (setup_blink) put(setup_led, 0, 0, t / 500 % 2 ? 60 : 0);
         if (menu != MENU_OFF) menu_overlay();
         int n = cfg.count;
         if (blank_tail) {                 // LEDs past the end keep their last color otherwise
@@ -154,6 +156,7 @@ void leds_init(void)
     events = xQueueCreate(64, sizeof(uint16_t));
     for (int i = 0; i < BAR_LEN; i++) bar_led[i] = led_named(BAR_KEYS[i]);
     for (int i = 0; i < 4; i++) menu_led[i] = led_named(MENU_KEYS[i]);
+    setup_led = led_named("W");
     ESP_ERROR_CHECK(ws2812_init(PIN_LED_DATA, LED_MAX));
 #ifdef PIN_LED_EN
     // rev 3: Q4 switches the LEDs' 5 V and is off until this pin goes high.  The data line
@@ -177,6 +180,19 @@ static void post(int led, bool down)
 
 void leds_key(int row, int col, bool down) { post(LED_OF_KEY[row][col], down); }
 void leds_restore(bool down) { post(LED_RESTORE, down); }
+
+led_settings_t leds_get(void) { return cfg; }
+int leds_current_ma(void) { return (int)last_ma; }
+void leds_setup_blink(bool on) { setup_blink = on; }
+
+void leds_set(led_settings_t s)
+{
+    led_clamp(&s);
+    bool shorter = s.count < cfg.count;
+    cfg = s;
+    if (shorter) blank_tail = true;
+    changed();
+}
 
 void leds_dump(void)
 {
