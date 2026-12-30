@@ -3,6 +3,8 @@ name: Firmware release
 # Push a tag such as v0.3.0 and this builds the rev 3 keyboard's firmware and publishes it as a
 # GitHub release:
 #
+#   c128-keyboard-rev3.bin       the app: for updates over Wi-Fi.  Keyboards fetch the latest
+#                                release's by this name (firmware/main/ota.h), so it must stay.
 #   c128-keyboard-rev3-full.bin  the rev 3 keyboard's whole flash, over USB at 0x0
 #
 # The C128 WiFiKey (github.com/steveed/c128-wifikey) has its own releases.
@@ -35,6 +37,7 @@ jobs:
           version=$(python3 -c "import json; print(json.load(open('build-rev3/project_description.json'))['project_version'])")
           test "$version" = "$GITHUB_REF_NAME" || { echo "built $version, tag is $GITHUB_REF_NAME"; exit 1; }
           mkdir -p ../dist
+          cp build-rev3/c128-keyboard-rev3.bin ../dist/
           (cd build-rev3 && esptool.py --chip esp32s3 merge_bin -o ../../dist/c128-keyboard-rev3-full.bin @flash_args)
           ls -l ../dist
 
@@ -57,4 +60,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/*.bin --repo "$GITHUB_REPOSITORY" --title "Firmware $GITHUB_REF_NAME" \
-            --generate-notes --notes "\`c128-keyboard-rev3-full.bin\` flashes the rev 3 keyboard over USB at 0x0.  The C128 WiFiKey's firmware is released from https://github.com/steveed/c128-wifikey."
+            --generate-notes --notes "\`c128-keyboard-rev3-full.bin\` flashes the rev 3 keyboard over USB at 0x0; \`c128-keyboard-rev3.bin\` updates one over Wi-Fi.  The C128 WiFiKey's firmware is released from https://github.com/steveed/c128-wifikey."
