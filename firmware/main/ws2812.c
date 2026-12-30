@@ -75,7 +75,10 @@ esp_err_t ws2812_init(int gpio, int max_leds)
         .gpio_num = gpio,
         .clk_src = RMT_CLK_SRC_DEFAULT,
         .resolution_hz = RES_HZ,
-        .mem_block_symbols = 64,
+        // DMA, 1024 symbols (42 LEDs) in two halves: a refill can be 600 us late, where the 64 of
+        // the channel's own memory gave 38, too little beside Wi-Fi's interrupts
+        .mem_block_symbols = 1024,
+        .flags.with_dma = true,
         .trans_queue_depth = 2,
     };
     ESP_RETURN_ON_ERROR(rmt_new_tx_channel(&cfg, &chan), TAG, "channel");
