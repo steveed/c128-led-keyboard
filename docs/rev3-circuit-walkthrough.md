@@ -288,7 +288,9 @@ header and onto an insulation-displacement DB25 at the other end connects pin fo
 Commodore's connector with no crossing wires.  The trick is that the IDC DB25 puts odd ribbon
 conductors on D-sub pins 1..13 and even ones on 14..25, and the header is wired to match.  On
 a flat 128 the ribbon is soldered straight into these pads instead (no header, no height) and
-split into crimped pins at the far end for the printed 1 x 25 plug.  Pins 3 and 26 are
+split into crimped contacts at the far end for the printed 13 + 12 plug, which has the D-sub's
+spacing (or the header is fitted and takes an IDC socket, if there is 9 mm of room; see
+[cable/flat-cable.md](cable/flat-cable.md)).  Pins 3 and 26 are
 unused: pin 3 is the D-sub's keying position, and a 25-wire connector only needs 25 of the
 26 conductors.
 

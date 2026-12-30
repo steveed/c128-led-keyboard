@@ -94,8 +94,9 @@ whether the liner can be a single flat sheet.
 2. On the flat's mainboard keyboard header, confirm which pin is +5 V and which is GND with
    the meter, and photograph the header with pin 1 marked.  The printed plug's orientation
    depends on it.
-3. Measure the printed 1 x 25 plug's overall length and the header's pin pitch (expected
-   about 2.77 mm), for the record.
+3. Measure the printed 13 + 12 pin plug's overall length (36.8 mm in the STL) and the header's
+   pin pitch, for the record.  Expect D-sub spacing: about 2.77 mm along a row, so about
+   33.2 mm from pin 1 to pin 13.
 
 ## 5. Parts you already have: measure for the plate and the footprints
 

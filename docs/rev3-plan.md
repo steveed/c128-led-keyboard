@@ -27,7 +27,7 @@ and what has to be proven on the bench before copper is ordered.
   switch, DNP-able, lock keys first in the chain.  No PCB cutouts.
 - Keyboard connector moves to the back of the board in the **stock C128 pin order**, and the
   FFC goes away.  The original 128 cable is plain wires soldered to the keyboard PCB, and the
-  printed 1 x 25 housing exists to mimic the original plug, so the board gets one 2 x 13
+  printed 13 + 12 housing (D-sub spacing) mimics the original plug, so the board gets one 2 x 13
   0.1" footprint laid out in D-sub IDC order.  The cable is 26-way 0.05" ribbon, the same
   family as a floppy cable, crimped to an IDC DB25 for a 128D or split into crimped pins for
   the printed housing on a flat.  At the keyboard end the ribbon either mates to an IDC
@@ -144,7 +144,9 @@ re-ordering (ribbon conductor n is header pin n; the IDC D-sub puts odd conducto
 the ribbon solderable straight into the pads with no fanning: 1.27 mm conductors alternate
 between the two 2.54 mm rows, so conductor 1 goes to pin 1, conductor 2 to pin 2, and so on
 down the footprint.  For a flat, the far end is split and each conductor crimped into a
-kk-style pin in the printed 1 x 25 housing, following the D-sub column of the table:
+kk-style contact in the printed 13 + 12 housing (pins 1..13 in one row, 14..25 in the other, at
+D-sub spacing), following the D-sub column of the table.  [cable/flat-cable.md](cable/flat-cable.md)
+has the steps and a wiring diagram.
 
 | Header | D-sub | Signal | Header | D-sub | Signal |
 |---|---|---|---|---|---|
@@ -451,7 +453,7 @@ All SMD goes on at the fab (see Assembly); the hand-build path is through-hole o
 5. **ESP32 boot time** to first matrix scan, so a key held at power-on (diagnostic mode,
    factory reset) behaves predictably.
 6. **Cable.**  Build one flat cable (0.05" ribbon soldered into a rev 2.3-sized scrap
-   footprint at one end, split into kk pins in the printed 1 x 25 housing at the other) and
+   footprint at one end, split into kk contacts in the printed 13 + 12 housing at the other) and
    one 128D cable (IDC header to IDC DB25) from the pinout table, and meter every pin against
    the stock order before either meets a mainboard.  Check that the IDC DB25's mounting
    flange fits the printed case's rear cutout so it can double as the panel connector.

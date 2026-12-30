@@ -145,8 +145,9 @@ same keyboard.
 inaccessible once the keyboard is assembled, and a flat-flex cable cannot be crimped into
 anything a Commodore accepts, so every build needs the separate crossover adapter board to
 reach a stock C128 or Open128 connector.  The original 128 simply soldered plain wires to the
-keyboard PCB; the printed 1 x 25 housing in this repo mimics the original plug on the
-mainboard end.
+keyboard PCB.  On the mainboard end, the original project's
+[printed connector](https://github.com/jflitton/the-c128-keyboard-project/blob/HEAD/printable_parts/connector_motherboard_side.stl)
+mimics the original plug: a row of 13 and a row of 12 in D-sub spacing (2.77 mm pitch).
 
 **Plan.**
 
@@ -162,7 +163,7 @@ mainboard end.
 3. **Drop the FFC for floppy-style ribbon**: one 2 x 13 0.1" footprint on the back, laid
    out in D-sub IDC order, and 26-way 0.05" ribbon cable.  A 128D cable is the ribbon crimped
    to an IDC DB25.  A flat cable is the same ribbon split at the far end into kk-style crimp
-   pins in the printed 1 x 25 housing.  At the keyboard end the ribbon mates to an IDC box
+   contacts in the printed 13 + 12 housing ([how to make it](cable/flat-cable.md)).  At the keyboard end the ribbon mates to an IDC box
    header where there is 9 mm of room (128D case, bench) and is soldered straight into the
    pads where there is not (the flat), which works without fanning because the ribbon's
    1.27 mm conductors alternate between the footprint's two rows.  No adapter board in any
